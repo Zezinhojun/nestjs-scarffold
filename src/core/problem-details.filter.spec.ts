@@ -37,6 +37,31 @@ describe('ProblemDetailsFilter', () => {
     );
   });
 
+  it('trata como 500 o erro de terceiros que só traz um status', () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const res = makeRes();
+
+    new ProblemDetailsFilter().catch(
+      Object.assign(new Error('API externa'), { status: 401 }),
+      hostFor(res),
+    );
+
+    expect(res.status).toHaveBeenCalledWith(500);
+  });
+
+  it('registra o erro inesperado com o requestId', () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const res = makeRes();
+
+    new ProblemDetailsFilter().catch(new Error('falhou'), hostFor(res));
+
+    const [[{ requestId }]] = res.json.mock.calls as [[{ requestId: string }]];
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId, message: 'falhou' }),
+      expect.stringContaining('falhou'),
+    );
+  });
+
   it('só encerra a resposta se os headers já foram enviados', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
     const res = makeRes(true);

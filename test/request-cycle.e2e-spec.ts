@@ -36,6 +36,13 @@ describe('Ciclo de requisição (e2e)', () => {
       instance: '/nao-existe',
     });
     expect(res.body.requestId).toBe(res.headers['x-request-id']);
+    expect(res.body.detail).toBe('Cannot GET /nao-existe');
+  });
+
+  it('404 não devolve a query mesmo com "$&" no caminho', async () => {
+    const res = await request(app.getHttpServer()).get('/a$&?token=segredo').expect(404);
+
+    expect(res.text).not.toContain('segredo');
   });
 
   it.each([

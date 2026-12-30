@@ -28,6 +28,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return;
     }
 
+    const path = req.originalUrl.split('?')[0];
+    const { detail, errors } = detailOf(exception, status);
+
     res
       .status(status)
       .type('application/problem+json')
@@ -35,8 +38,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         type: 'about:blank',
         title: STATUS_CODES[status],
         status,
-        ...detailOf(exception, status),
-        instance: req.originalUrl.split('?')[0],
+        // O 404 do Nest cita a URL inteira; a query pode levar um token.
+        detail: detail?.replace(req.originalUrl, () => path),
+        errors,
+        instance: path,
         requestId,
       });
   }
@@ -46,9 +51,11 @@ function statusOf(exception: unknown): number {
   if (exception instanceof HttpException) return exception.getStatus();
 
   // Erros do Express (ex.: corpo grande demais) trazem o status no próprio objeto.
-  const { status, statusCode } = (exception ?? {}) as { status?: unknown; statusCode?: unknown };
-  const code = status ?? statusCode;
-  return typeof code === 'number' && code >= 400 && code < 500 ? code : 500;
+  // `expose` separa esses de erros de terceiros (ex.: Axios), que também têm `status`.
+  const { status, expose } = (exception ?? {}) as { status?: unknown; expose?: unknown };
+  return expose === true && typeof status === 'number' && status >= 400 && status < 500
+    ? status
+    : 500;
 }
 
 function detailOf(exception: unknown, status: number): { detail?: string; errors?: string[] } {
