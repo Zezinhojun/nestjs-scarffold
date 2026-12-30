@@ -49,6 +49,18 @@ describe('trackRequest', () => {
     );
   });
 
+  it.each([
+    [false, true],
+    [true, false],
+  ])('com a resposta enviada = %s, marca aborted = %s', (writableFinished, aborted) => {
+    const res = Object.assign(makeRes(), { writableFinished });
+
+    trackRequest(makeReq(), res);
+    res.emit('close');
+
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ aborted }));
+  });
+
   it('só registra quando a conexão fecha, mesmo sem "finish"', () => {
     const res = makeRes();
 

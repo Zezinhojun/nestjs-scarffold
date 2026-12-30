@@ -23,6 +23,7 @@ export function trackRequest(req: Request, res: Response): string {
       method: req.method,
       path: req.originalUrl.split('?')[0],
       status: res.statusCode,
+      aborted: !res.writableFinished,
       durationMs: Date.now() - start,
       requestId,
     });
