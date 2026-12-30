@@ -25,6 +25,18 @@ describe('Ciclo de requisição (e2e)', () => {
     jest.restoreAllMocks();
   });
 
+  it.each([[{ email: 'x' }], [{ email: 'a@b.com', admin: true }]])(
+    'recusa %j com errors',
+    async (payload) => {
+      const res = await request(app.getHttpServer()).post('/probe').send(payload).expect(400);
+
+      expect(res.body.errors.length).toBeGreaterThan(0);
+    },
+  );
+
+  it('aceita um corpo válido', () =>
+    request(app.getHttpServer()).post('/probe').send({ email: 'a@b.com' }).expect(201));
+
   it('404 em problem+json', async () => {
     const res = await request(app.getHttpServer()).get('/nao-existe?x=1').expect(404);
 
