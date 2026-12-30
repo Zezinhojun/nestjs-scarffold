@@ -13,7 +13,7 @@ const makeReq = (id?: string) =>
 
 const makeRes = () => {
   const res = Object.assign(new EventEmitter(), { statusCode: 201, setHeader: jest.fn() });
-  return res as typeof res & Response;
+  return res as unknown as typeof res & Omit<Response, keyof typeof res>;
 };
 
 describe('trackRequest', () => {
