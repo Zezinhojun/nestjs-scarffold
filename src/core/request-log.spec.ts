@@ -1,0 +1,61 @@
+import { Logger } from '@nestjs/common';
+import { EventEmitter } from 'events';
+import { Request, Response } from 'express';
+
+import { trackRequest } from './request-log';
+
+const makeReq = (id?: string) =>
+  ({
+    method: 'GET',
+    originalUrl: '/users?token=x',
+    headers: id === undefined ? {} : { 'x-request-id': id },
+  }) as unknown as Request;
+
+const makeRes = () => {
+  const res = Object.assign(new EventEmitter(), { statusCode: 201, setHeader: jest.fn() });
+  return res as typeof res & Response;
+};
+
+describe('trackRequest', () => {
+  let log: jest.SpyInstance;
+
+  beforeEach(() => {
+    log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+  });
+
+  afterEach(() => log.mockRestore());
+
+  it('reaproveita um X-Request-Id válido', () => {
+    const res = makeRes();
+
+    expect(trackRequest(makeReq('abc-123'), res)).toBe('abc-123');
+    expect(res.setHeader).toHaveBeenCalledWith('X-Request-Id', 'abc-123');
+  });
+
+  it.each(['a'.repeat(129), 'com espaço'])('troca o ID inválido "%s" por UUID', (id) => {
+    expect(trackRequest(makeReq(id), makeRes())).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('registra uma vez só, sem query string', () => {
+    const req = makeReq('abc');
+    const res = makeRes();
+
+    expect(trackRequest(req, res)).toBe(trackRequest(req, res));
+    res.emit('close');
+
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'GET', path: '/users', status: 201, requestId: 'abc' }),
+    );
+  });
+
+  it('só registra quando a conexão fecha, mesmo sem "finish"', () => {
+    const res = makeRes();
+
+    trackRequest(makeReq(), res);
+    expect(log).not.toHaveBeenCalled();
+    res.emit('close');
+
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+});
