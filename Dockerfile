@@ -1,7 +1,8 @@
 FROM node:24-slim AS build
 WORKDIR /app
 COPY package*.json .npmrc ./
-RUN npm ci
+# --ignore-scripts: o better-sqlite3 já traz o binário pronto e a imagem não tem compilador.
+RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
 
@@ -9,8 +10,7 @@ FROM node:24-slim
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json .npmrc ./
-# `prepare` chama o husky, que não existe sem as dependências de desenvolvimento.
-RUN npm pkg delete scripts.prepare && npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=build /app/dist ./dist
 # Onde fica o SQLite; o usuário sem privilégio precisa escrever aqui.
 RUN mkdir data && chown node:node data
