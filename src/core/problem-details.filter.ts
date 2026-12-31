@@ -69,6 +69,9 @@ function detailOf(exception: unknown, status: number): { detail?: string; errors
   if (status >= 500) return { detail: 'Erro interno' };
   if (!(exception instanceof HttpException)) return { detail: STATUS_CODES[status] };
 
+  // A mensagem do parser de JSON cita o corpo, que pode ter senha.
+  if (exception.cause instanceof SyntaxError) return { detail: 'JSON inválido' };
+
   const body = exception.getResponse();
   const message = typeof body === 'string' ? body : (body as { message?: unknown }).message;
 

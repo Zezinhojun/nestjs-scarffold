@@ -26,6 +26,7 @@ import { UserModel } from './infrastructure/typeorm/user.model.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
         validateAuthConfig({
+          DB_TYPE: config.get<string>('DB_TYPE'),
           JWT_SECRET: config.get<string>('JWT_SECRET'),
           REDIS_URL: config.get<string>('REDIS_URL'),
         }),

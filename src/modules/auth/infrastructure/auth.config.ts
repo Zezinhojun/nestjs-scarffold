@@ -1,7 +1,11 @@
 import { plainToInstance } from 'class-transformer';
-import { IsString, Matches, MinLength, validateSync } from 'class-validator';
+import { Equals, IsString, Matches, MinLength, validateSync } from 'class-validator';
 
 export class AuthConfig {
+  /** A detecção de e-mail repetido é a do PostgreSQL. */
+  @Equals('postgres')
+  DB_TYPE!: string;
+
   @IsString()
   @MinLength(32)
   JWT_SECRET!: string;

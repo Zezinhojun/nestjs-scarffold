@@ -19,6 +19,7 @@ npm run start:dev                  # http://localhost:3000, Swagger em /docs
 |---|---|
 | `JWT_SECRET` | obrigatória, 32 caracteres ou mais |
 | `REDIS_URL` | obrigatória; `rediss://` para TLS |
+| `DB_TYPE` | obrigatória: `postgres` |
 | `POSTGRES_*` | veja o `.env.example`; `POSTGRES_SSL=true` com banco remoto |
 | `PORT` | padrão 3000 |
 | `NODE_ENV` | `production` desliga o Swagger e liga o log em JSON |

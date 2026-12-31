@@ -35,6 +35,16 @@ describe('Ciclo de requisição (e2e)', () => {
     },
   );
 
+  it('não devolve o corpo quando o JSON é inválido', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/probe')
+      .set('content-type', 'application/json')
+      .send('{"password": segredo-da-pessoa}')
+      .expect(400);
+
+    expect(JSON.stringify(res.body)).not.toContain('segredo');
+  });
+
   it('aceita um corpo válido', () =>
     request(app.getHttpServer()).post('/probe').send({ email: 'a@b.com' }).expect(201));
 
