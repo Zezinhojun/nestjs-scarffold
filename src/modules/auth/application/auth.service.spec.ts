@@ -1,3 +1,4 @@
+import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
 import { InMemoryAttemptCounter } from '../../../../test/support/in-memory-attempt.counter.js';
@@ -25,5 +26,40 @@ describe('AuthService', () => {
 
     expect((await users.findByEmail(email))?.passwordHash).not.toContain(password);
     expect([...sessions.rows.values()].map((row) => row.hash)).not.toContain(refreshToken);
+  });
+
+  describe('prazo da sessão', () => {
+    const day = 24 * 60 * 60 * 1000;
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    const start = async () => {
+      const { service } = build();
+      await service.register(email, password, 'ip');
+      return { service, ...(await service.login(email, password, 'ip')) };
+    };
+
+    it('expira após 30 dias sem renovar', async () => {
+      const { service, refreshToken } = await start();
+
+      vi.advanceTimersByTime(30 * day + 1000);
+
+      await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('renovando sempre, expira 90 dias depois do login', async () => {
+      const { service, ...tokens } = await start();
+      let { refreshToken } = tokens;
+
+      // Dias 29, 58 e 87: todas as renovações ainda valem.
+      for (let i = 0; i < 3; i++) {
+        vi.setSystemTime(Date.now() + 29 * day);
+        ({ refreshToken } = await service.refresh(refreshToken));
+      }
+      vi.setSystemTime(Date.now() + 4 * day);
+
+      await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedException);
+    });
   });
 });

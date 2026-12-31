@@ -8,6 +8,8 @@ import { AttemptCounter } from './domain/attempt.counter.js';
 import { SessionStore } from './domain/session.store.js';
 import { UserRepository } from './domain/user.repository.js';
 import { AuthController } from './http/auth.controller.js';
+import { AuthGuard } from './http/auth.guard.js';
+import { MeController } from './http/me.controller.js';
 import { AuthConfig, validateAuthConfig } from './infrastructure/auth.config.js';
 import { RedisConnection } from './infrastructure/redis/redis.connection.js';
 import { RedisAttemptCounter } from './infrastructure/redis/redis-attempt.counter.js';
@@ -17,7 +19,7 @@ import { UserModel } from './infrastructure/typeorm/user.model.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([UserModel])],
-  controllers: [AuthController],
+  controllers: [AuthController, MeController],
   providers: [
     {
       provide: AuthConfig,
@@ -47,6 +49,7 @@ import { UserModel } from './infrastructure/typeorm/user.model.js';
     { provide: SessionStore, useClass: RedisSessionStore },
     { provide: AttemptCounter, useClass: RedisAttemptCounter },
     AuthService,
+    AuthGuard,
   ],
 })
 export class AuthModule {}

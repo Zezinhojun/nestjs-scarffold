@@ -1,7 +1,10 @@
-import { Body, Controller, HttpCode, Ip, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Ip, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 import { AuthService } from '../application/auth.service.js';
-import { LoginDto, RegisterDto, TokensResponseDto } from './auth.dto.js';
+import { LoginDto, RefreshDto, RegisterDto, TokensResponseDto } from './auth.dto.js';
+import type { AuthenticatedRequest } from './auth.guard.js';
+import { AuthGuard } from './auth.guard.js';
 
 @Controller('auth')
 export class AuthController {
@@ -17,5 +20,19 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() { email, password }: LoginDto, @Ip() ip: string): Promise<TokensResponseDto> {
     return this.auth.login(email, password, ip);
+  }
+
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@Body() { refreshToken }: RefreshDto): Promise<TokensResponseDto> {
+    return this.auth.refresh(refreshToken);
+  }
+
+  @Post('logout')
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard)
+  logout(@Req() { auth }: AuthenticatedRequest): Promise<void> {
+    return this.auth.logout(auth.sessionId);
   }
 }

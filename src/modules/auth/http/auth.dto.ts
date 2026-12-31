@@ -28,6 +28,18 @@ export class LoginDto {
   password!: string;
 }
 
+export class RefreshDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  refreshToken!: string;
+}
+
+export class MeResponseDto {
+  id!: string;
+  email!: string;
+}
+
 export class TokensResponseDto {
   accessToken!: string;
   refreshToken!: string;

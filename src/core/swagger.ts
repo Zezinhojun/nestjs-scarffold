@@ -5,6 +5,6 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 export function setupSwagger(app: INestApplication): void {
   if (process.env.NODE_ENV === 'production') return;
 
-  const config = new DocumentBuilder().setTitle('API').setVersion('1.0').build();
+  const config = new DocumentBuilder().addBearerAuth().setTitle('API').setVersion('1.0').build();
   SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, config));
 }

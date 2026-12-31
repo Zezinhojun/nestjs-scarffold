@@ -14,8 +14,15 @@ export interface Tokens {
   expiresIn: number;
 }
 
+export interface Identity {
+  userId: string;
+  sessionId: string;
+}
+
 export const accessTtlSeconds = 900;
+const invalidSession = () => new UnauthorizedException('Sessão inválida');
 const idleSeconds = 30 * 24 * 60 * 60;
+const maxSeconds = 90 * 24 * 60 * 60;
 const attemptLimit = 5;
 const attemptWindowSeconds = 15 * 60;
 
@@ -53,6 +60,51 @@ export class AuthService {
 
     await this.attempts.reset(key);
     return this.startSession(user.id);
+  }
+
+  /** Troca o refresh token. Reusar um antigo encerra a sessão. */
+  async refresh(refreshToken: string): Promise<Tokens> {
+    const [sessionId = ''] = refreshToken.split('.');
+    const session = await this.sessions.find(sessionId);
+    if (!session) throw invalidSession();
+
+    // O menor entre o prazo sem uso e o que falta para os 90 dias.
+    const age = Math.floor((Date.now() - session.createdAt) / 1000);
+    const ttl = Math.min(idleSeconds, maxSeconds - age);
+    if (ttl <= 0) {
+      await this.sessions.delete(sessionId);
+      throw invalidSession();
+    }
+
+    const next = newRefreshToken(sessionId);
+    if (!(await this.sessions.rotate(sessionId, sha256(refreshToken), sha256(next), ttl))) {
+      throw invalidSession();
+    }
+    return this.tokens(session.userId, sessionId, next);
+  }
+
+  logout(sessionId: string): Promise<void> {
+    return this.sessions.delete(sessionId);
+  }
+
+  /** Confere o access token e se a sessão dele ainda existe. */
+  async authenticate(accessToken: string): Promise<Identity> {
+    const { sub, sid } = await this.jwt
+      .verifyAsync<{ sub: string; sid: string }>(accessToken)
+      .catch(() => {
+        throw invalidSession();
+      });
+    const session = await this.sessions.find(sid);
+    if (!session || session.userId !== sub) throw invalidSession();
+
+    return { userId: sub, sessionId: sid };
+  }
+
+  async profile(userId: string): Promise<{ id: string; email: string }> {
+    const user = await this.users.findById(userId);
+    if (!user) throw invalidSession();
+
+    return { id: user.id, email: user.email };
   }
 
   private async startSession(userId: string): Promise<Tokens> {
