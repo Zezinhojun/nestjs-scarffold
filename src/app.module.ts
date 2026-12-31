@@ -1,13 +1,17 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConditionalModule } from '@nestjs/config';
 
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { typeOrmConfig } from './config/typeorm.config';
-import { TesteModule } from './modules/teste/teste.module';
+import { AppController } from './app.controller.js';
+import { AppService } from './app.service.js';
+import { CoreModule } from './core/core.module.js';
+import { ExampleModule } from './modules/example/example.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forRoot(typeOrmConfig), TesteModule],
+  imports: [
+    CoreModule,
+    // O exemplo não tem autenticação: não vai para produção.
+    ConditionalModule.registerWhen(ExampleModule, (env) => env['NODE_ENV'] !== 'production'),
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
