@@ -1,0 +1,43 @@
+services:
+  app:
+    build: .
+    ports:
+      # Só nesta máquina: a API não tem autenticação.
+      - '127.0.0.1:${PORT:-3000}:3000'
+    environment:
+      # Não é NODE_ENV: o .env de desenvolvimento não deve mudar a imagem.
+      NODE_ENV: ${APP_NODE_ENV:-production}
+      MONGODB_URI: mongodb://${MONGO_USER:-catalogo}:${MONGO_PASSWORD:-catalogo}@mongo:27017/catalogo?authSource=admin
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:8
+    ports:
+      - '127.0.0.1:27017:27017'
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-catalogo}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-catalogo}
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 10
+    volumes:
+      - mongo-data:/data/db
+
+  # Só para os testes: sobe com --profile test e não guarda nada.
+  mongo-test:
+    image: mongo:8
+    profiles: [test]
+    ports:
+      - '127.0.0.1:27018:27017'
+    tmpfs:
+      - /data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping')"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  mongo-data:
