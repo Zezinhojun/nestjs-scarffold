@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { WsAdapter } from '@nestjs/platform-ws';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
@@ -15,6 +16,7 @@ describe('Items (e2e)', () => {
   beforeEach(async () => {
     const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleFixture.createNestApplication();
+    app.useWebSocketAdapter(new WsAdapter(app));
     await app.init();
   });
 
@@ -71,6 +73,7 @@ describe('Items (e2e)', () => {
   it('marca a paginação como opcional no Swagger', async () => {
     const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
     const documented = moduleFixture.createNestApplication<INestApplication<App>>();
+    documented.useWebSocketAdapter(new WsAdapter(documented));
     setupSwagger(documented);
     await documented.init();
 
@@ -90,6 +93,7 @@ describe('Items (e2e)', () => {
       .useValue(fake)
       .compile();
     const other = moduleFixture.createNestApplication<INestApplication<App>>();
+    other.useWebSocketAdapter(new WsAdapter(other));
     await other.init();
 
     await request(other.getHttpServer())
