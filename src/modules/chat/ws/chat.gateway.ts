@@ -1,7 +1,7 @@
 import { OnGatewayConnection, OnGatewayDisconnect, WebSocketGateway } from '@nestjs/websockets';
 import WebSocket from 'ws';
 
-import { ChatService, Connection } from '../application/chat.service.js';
+import { ChatOptions, ChatService, Connection } from '../application/chat.service.js';
 
 /** Quem não lê o que recebe é derrubado: o resto ficaria na memória. */
 const maxBufferedBytes = 1024 * 1024;
@@ -11,7 +11,10 @@ const maxBufferedBytes = 1024 * 1024;
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly connections = new WeakMap<WebSocket, Connection>();
 
-  constructor(private readonly chat: ChatService) {}
+  constructor(
+    private readonly chat: ChatService,
+    private readonly options: ChatOptions,
+  ) {}
 
   handleConnection(socket: WebSocket): void {
     // Sem ouvinte, um quadro grande demais derrubaria o processo.
@@ -25,10 +28,23 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       close: (code) => socket.close(code),
     });
     this.connections.set(socket, connection);
+    this.heartbeat(socket);
     socket.on('message', (raw, isBinary) => {
       // Binário não faz parte do protocolo: vai como quadro inválido.
       void this.chat.handle(connection, isBinary ? '' : (raw as Buffer).toString());
     });
+  }
+
+  /** Um cliente que some sem avisar continuaria ocupando as vagas do usuário. */
+  private heartbeat(socket: WebSocket): void {
+    let alive = true;
+    socket.on('pong', () => (alive = true));
+    const timer = setInterval(() => {
+      if (!alive) return socket.terminate();
+      alive = false;
+      if (socket.readyState === WebSocket.OPEN) socket.ping();
+    }, this.options.heartbeatMs);
+    socket.on('close', () => clearInterval(timer));
   }
 
   handleDisconnect(socket: WebSocket): void {

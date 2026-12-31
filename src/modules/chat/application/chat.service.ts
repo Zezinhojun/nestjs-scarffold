@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 
 import { Broadcast } from '../domain/broadcast.js';
 import { IdentityProvider } from '../domain/identity.provider.js';
@@ -15,6 +15,8 @@ export interface ChatClient {
 export abstract class ChatOptions {
   abstract readonly authTimeoutMs: number;
   abstract readonly recheckMs: number;
+  /** De quanto em quanto tempo o gateway confere se o cliente ainda está lá. */
+  abstract readonly heartbeatMs: number;
 }
 
 /** Códigos de fechamento do WebSocket. */
@@ -80,9 +82,16 @@ const error = ({ client }: Connection, code: string, detail: string) =>
   client.send('error', { code, detail });
 const invalid = (connection: Connection) => error(connection, 'invalid', 'Pedido inválido');
 
+/** Só as mensagens dos erros: o quadro e o token nunca vão para o log. */
+const reason = (error: unknown): string =>
+  error instanceof Error
+    ? [error.message, error.cause && reason(error.cause)].filter(Boolean).join(': ')
+    : String(error);
+
 /** As regras e o protocolo do chat, sem saber o que é um WebSocket. */
 @Injectable()
 export class ChatService implements OnModuleDestroy {
+  private readonly logger = new Logger(ChatService.name);
   private readonly connections = new Set<Connection>();
   private readonly members = new Map<string, Set<Connection>>();
   private readonly perUser = new Map<string, number>();
@@ -130,7 +139,10 @@ export class ChatService implements OnModuleDestroy {
 
     connection.queue = connection.queue
       .then(() => this.process(connection, raw))
-      .catch(() => error(connection, 'unavailable', 'Indisponível; tente de novo'));
+      .catch((cause: unknown) => {
+        this.warn('Pedido não atendido', cause);
+        error(connection, 'unavailable', 'Indisponível; tente de novo');
+      });
     return connection.queue;
   }
 
@@ -154,6 +166,10 @@ export class ChatService implements OnModuleDestroy {
 
   onModuleDestroy(): void {
     this.closeAll(closeCodes.goingAway);
+  }
+
+  private warn(what: string, cause: unknown): void {
+    this.logger.warn(`${what}: ${reason(cause)}`);
   }
 
   private close(connection: Connection, code: number): void {
@@ -185,10 +201,13 @@ export class ChatService implements OnModuleDestroy {
     if (typeof token !== 'string' || token.length > 4096) {
       return this.close(connection, closeCodes.unauthorized);
     }
+    // O quadro chegou a tempo: daqui em diante os limites são os da API e do banco.
+    clearTimeout(connection.authTimer);
     let userId: string | null;
     try {
       userId = await this.identity.userId(token);
-    } catch {
+    } catch (cause) {
+      this.warn('API de login', cause);
       return this.close(connection, closeCodes.tryLater);
     }
     if (connection.closed) return;
@@ -199,7 +218,8 @@ export class ChatService implements OnModuleDestroy {
     let nickname: string | null;
     try {
       nickname = await this.profiles.find(userId);
-    } catch {
+    } catch (cause) {
+      this.warn('Banco', cause);
       return this.close(connection, closeCodes.tryLater);
     }
     if (connection.closed) return;
@@ -209,7 +229,6 @@ export class ChatService implements OnModuleDestroy {
       if (open >= maxConnections) return this.close(connection, closeCodes.tooManyConnections);
       this.perUser.set(userId, open + 1);
       connection.userId = userId;
-      clearTimeout(connection.authTimer);
       connection.recheckTimer = setInterval(
         () => void this.recheck(connection),
         this.options.recheckMs,
@@ -226,7 +245,8 @@ export class ChatService implements OnModuleDestroy {
     let code: number | undefined;
     try {
       if ((await this.identity.userId(token)) !== connection.userId) code = closeCodes.unauthorized;
-    } catch {
+    } catch (cause) {
+      this.warn('API de login', cause);
       code = closeCodes.tryLater;
     }
     // Um token novo pode ter chegado durante a conferência: a resposta é do antigo.
@@ -254,6 +274,7 @@ export class ChatService implements OnModuleDestroy {
       return error(connection, 'too_many_rooms', `No máximo ${maxRooms} salas`);
     }
 
+    const wasMember = connection.rooms.has(room);
     // Entra antes de ler o histórico: o que chegar no meio fica guardado.
     const pending: ChatMessage[] = [];
     connection.pending.set(room, pending);
@@ -265,7 +286,12 @@ export class ChatService implements OnModuleDestroy {
     try {
       history = await this.messages.last(room, historySize);
     } catch (cause) {
-      this.leaveRoom(connection, room);
+      if (wasMember) {
+        connection.pending.delete(room);
+        for (const message of pending) connection.client.send('message', view(message));
+      } else {
+        this.leaveRoom(connection, room);
+      }
       throw cause;
     }
     connection.pending.delete(room);

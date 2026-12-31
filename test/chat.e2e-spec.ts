@@ -44,7 +44,7 @@ async function start() {
     .overrideProvider(IdentityProvider)
     .useValue(new HttpIdentityProvider(loginUrl))
     .overrideProvider(ChatOptions)
-    .useValue({ authTimeoutMs: 500, recheckMs: 200 })
+    .useValue({ authTimeoutMs: 500, recheckMs: 200, heartbeatMs: 200 })
     .compile();
   const app = moduleFixture.createNestApplication();
   app.useWebSocketAdapter(new WsAdapter(app));
@@ -138,6 +138,21 @@ describe('Chat (e2e)', () => {
     await expect(wrong.closed).resolves.toBe(4401);
     await expect(binary.closed).resolves.toBe(4401);
   });
+
+  it('derruba quem não responde ao ping, como um cliente que sumiu', async () => {
+    const socket = new WebSocket((await start()).url, { autoPong: false });
+    sockets.push(socket);
+
+    const code = await new Promise((resolve) => socket.on('close', resolve));
+
+    expect(code).toBe(1006);
+  });
+
+  it('consulta presa no banco é abortada', async () => {
+    const { app } = await start();
+
+    await expect(app.get(DataSource).query('SELECT pg_sleep(6)')).rejects.toThrow(/timeout/i);
+  }, 10_000);
 
   it('quadro acima de 8 KiB fecha a conexão e o servidor segue', async () => {
     const { url } = await start();

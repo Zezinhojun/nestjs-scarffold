@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { createClient } from 'redis';
 import { DataSource } from 'typeorm';
 
@@ -15,6 +16,7 @@ import {
   counterContract,
   messageContract,
   profileContract,
+  sleep,
 } from './support/chat-contracts.js';
 import {
   InMemoryBroadcast,
@@ -89,6 +91,43 @@ describe('perda da assinatura no Redis', () => {
 
     await vi.waitFor(() => expect(lost).toBe(1));
     await vi.waitFor(() => expect(instance.ready()).toBe(true), { timeout: 5000 });
+  });
+
+  it('assinatura recusada é tentada de novo até ficar pronto', async () => {
+    const admin = await createClient({ url: testEnv.REDIS_URL }).connect();
+    closers.push(async () => {
+      await admin.sendCommand(['ACL', 'DELUSER', 'semcanal']);
+      admin.destroy();
+    });
+    await admin.sendCommand([
+      'ACL',
+      'SETUSER',
+      'semcanal',
+      'on',
+      '>x',
+      '~*',
+      '+@all',
+      'resetchannels',
+    ]);
+    const url = testEnv.REDIS_URL.replace('//', '//semcanal:x@');
+    const instance = await RedisBroadcast.open(url, await redis());
+    closers.unshift(() => instance.onModuleDestroy());
+    expect(instance.ready()).toBe(false);
+
+    await admin.sendCommand(['ACL', 'SETUSER', 'semcanal', '&*']);
+
+    await vi.waitFor(() => expect(instance.ready()).toBe(true), { timeout: 5000 });
+  }, 15_000);
+
+  it('encerrar não registra perda', async () => {
+    const instance = await RedisBroadcast.open(testEnv.REDIS_URL, await redis());
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+
+    instance.onModuleDestroy();
+    await sleep(50);
+
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('sobe sem Redis, sem ficar pronto', async () => {

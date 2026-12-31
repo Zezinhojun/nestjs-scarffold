@@ -22,7 +22,12 @@ import { databaseOptions } from './database.options.js';
           POSTGRES_DB: read('POSTGRES_DB'),
           POSTGRES_SSL: read('POSTGRES_SSL'),
         });
-        return { ...options, autoLoadEntities: true };
+        // Banco que não responde vira erro, e não um pedido parado. Só na aplicação:
+        // uma migration pode demorar mais que isso.
+        const limits = options.type === 'postgres' && {
+          extra: { connectionTimeoutMillis: 3000, query_timeout: 3000, statement_timeout: 3000 },
+        };
+        return { ...options, ...limits, autoLoadEntities: true };
       },
     }),
   ],

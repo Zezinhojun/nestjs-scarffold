@@ -48,7 +48,10 @@ import { ChatGateway } from './ws/chat.gateway.js';
       inject: [ChatConfig],
       useFactory: (config: ChatConfig) => new HttpIdentityProvider(config.AUTH_URL),
     },
-    { provide: ChatOptions, useValue: { authTimeoutMs: 5000, recheckMs: 60_000 } },
+    {
+      provide: ChatOptions,
+      useValue: { authTimeoutMs: 5000, recheckMs: 60_000, heartbeatMs: 30_000 },
+    },
     { provide: ProfileRepository, useClass: TypeOrmProfileRepository },
     { provide: MessageRepository, useClass: TypeOrmMessageRepository },
     { provide: SendCounter, useClass: RedisSendCounter },

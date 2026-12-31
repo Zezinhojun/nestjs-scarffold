@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+
 import {
   InMemoryBroadcast,
   InMemoryMessageRepository,
@@ -54,6 +56,7 @@ describe('ChatService', () => {
     new ChatService(identity, new InMemoryProfileRepository(), messages, channel, counter, {
       authTimeoutMs: 5000,
       recheckMs: 60_000,
+      heartbeatMs: 30_000,
     });
   let counter: InMemorySendCounter;
 
@@ -330,6 +333,48 @@ describe('ChatService', () => {
 
     expect(ana.client.closed).toBe(1013);
     expect(open().client.closed).toBe(1013);
+  });
+
+  it('registra no log o motivo da falha, sem o quadro nem o token', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const ana = await enter();
+    vi.spyOn(messages, 'add').mockRejectedValueOnce(new Error('tabela ausente'));
+
+    await say(ana.connection, 'segredo');
+    identity.down = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).toContain('tabela ausente');
+    expect(logged).toContain('fora');
+    expect(logged).not.toContain('segredo');
+    expect(logged).not.toContain('t1');
+    warn.mockRestore();
+  });
+
+  it('entrar de novo com o histórico falhando não tira da sala', async () => {
+    const ana = await enter();
+    vi.spyOn(messages, 'last').mockRejectedValueOnce(new Error('banco'));
+
+    await send(ana.connection, 'join', { room: 'sala' });
+    await say(ana.connection, 'oi');
+
+    expect(ana.client.errors()).toEqual(['unavailable']);
+    expect(ana.client.of('message')).toHaveLength(1);
+  });
+
+  it('API de login lenta não vira token recusado pelo prazo do auth', async () => {
+    const { client, connection } = open();
+    vi.spyOn(identity, 'userId').mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(() => resolve('u1'), 3000)),
+    );
+    await vi.advanceTimersByTimeAsync(4000);
+
+    void send(connection, 'auth', { token: 't1' });
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(client.closed).toBeUndefined();
+    expect(client.of('ready')).toHaveLength(1);
   });
 
   it('responde unavailable quando o banco falha', async () => {
