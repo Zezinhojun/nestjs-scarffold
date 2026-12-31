@@ -1,4 +1,9 @@
-import { FindOptionsOrder, FindOptionsWhere, Repository as OrmRepository } from 'typeorm';
+import {
+  FindOptionsOrder,
+  FindOptionsWhere,
+  QueryDeepPartialEntity,
+  Repository as OrmRepository,
+} from 'typeorm';
 
 import { Page, Repository } from './repository.js';
 
@@ -18,6 +23,12 @@ export class TypeOrmRepository<
 
   async save(entity: T): Promise<T> {
     return this.mapper.toDomain(await this.orm.save(this.mapper.toModel(entity)));
+  }
+
+  async update(entity: T): Promise<boolean> {
+    const model = this.mapper.toModel(entity);
+    const { affected } = await this.orm.update(model.id, model as QueryDeepPartialEntity<M>);
+    return (affected ?? 0) > 0;
   }
 
   async findById(id: string): Promise<T | null> {

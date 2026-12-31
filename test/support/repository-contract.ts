@@ -39,6 +39,19 @@ export function repositoryContract(name: string, create: () => Promise<Repositor
       await expect(repository.findById('a')).resolves.toEqual({ id: 'a', name: 'um' });
     });
 
+    it('atualiza o que existe, mesmo sem mudança', async () => {
+      await repository.save({ id: 'a', name: 'um' });
+
+      await expect(repository.update({ id: 'a', name: 'dois' })).resolves.toBe(true);
+      await expect(repository.update({ id: 'a', name: 'dois' })).resolves.toBe(true);
+      await expect(repository.findById('a')).resolves.toEqual({ id: 'a', name: 'dois' });
+    });
+
+    it('não cria ao atualizar um id ausente', async () => {
+      await expect(repository.update({ id: 'z', name: 'um' })).resolves.toBe(false);
+      await expect(repository.findById('z')).resolves.toBeNull();
+    });
+
     it('devolve null para id ausente', async () => {
       await expect(repository.findById('z')).resolves.toBeNull();
     });

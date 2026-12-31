@@ -25,8 +25,9 @@ export class ItemsService {
   }
 
   async replace(id: string, name: string): Promise<Item> {
-    await this.get(id);
-    return this.items.save({ id, name });
+    const item = { id, name };
+    if (!(await this.items.update(item))) throw new NotFoundException('Item não encontrado');
+    return item;
   }
 
   async remove(id: string): Promise<void> {

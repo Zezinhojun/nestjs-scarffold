@@ -9,6 +9,12 @@ export class InMemoryRepository<T extends { id: string }> implements Repository<
     return Promise.resolve(copy(entity));
   }
 
+  update(entity: T): Promise<boolean> {
+    const found = this.rows.has(entity.id);
+    if (found) this.rows.set(entity.id, copy(entity));
+    return Promise.resolve(found);
+  }
+
   findById(id: string): Promise<T | null> {
     const row = this.rows.get(id);
     return Promise.resolve(row ? copy(row) : null);

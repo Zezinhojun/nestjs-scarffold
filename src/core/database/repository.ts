@@ -7,6 +7,8 @@ export interface Page {
 export abstract class Repository<T extends { id: string }> {
   /** Grava; substitui se o id já existe. */
   abstract save(entity: T): Promise<T>;
+  /** Atualiza sem criar: devolve false se o id não existe. */
+  abstract update(entity: T): Promise<boolean>;
   abstract findById(id: string): Promise<T | null>;
   /** Ordenado por id. */
   abstract findAll(page: Page): Promise<T[]>;

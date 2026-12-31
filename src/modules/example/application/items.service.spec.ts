@@ -28,6 +28,19 @@ describe('ItemsService', () => {
     await expect(service.list(page)).resolves.toEqual([]);
   });
 
+  it('não recria um item apagado durante a substituição', async () => {
+    // A leitura ainda enxerga o item que outro pedido já apagou.
+    class StaleRead extends InMemoryRepository<Item> {
+      override findById(id: string): Promise<Item | null> {
+        return Promise.resolve({ id, name: 'antigo' });
+      }
+    }
+    const stale = new ItemsService(new StaleRead());
+
+    await expect(stale.replace('z', 'b')).rejects.toThrow(NotFoundException);
+    await expect(stale.list(page)).resolves.toEqual([]);
+  });
+
   it('recusa id ausente sem gravar nada', async () => {
     await expect(service.get('z')).rejects.toThrow(NotFoundException);
     await expect(service.replace('z', 'b')).rejects.toThrow(NotFoundException);
