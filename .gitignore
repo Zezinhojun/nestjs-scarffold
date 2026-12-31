@@ -3,6 +3,9 @@
 /node_modules
 /build
 
+# banco SQLite local
+/data
+
 # Logs
 logs
 *.log
