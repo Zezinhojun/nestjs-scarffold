@@ -1,4 +1,9 @@
-import { ArgumentsHost, BadRequestException, Logger } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  BadRequestException,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 
 import { ProblemDetailsFilter } from './problem-details.filter.js';
 
@@ -60,6 +65,28 @@ describe('ProblemDetailsFilter', () => {
       expect.objectContaining({ requestId, message: 'falhou' }),
       expect.stringContaining('falhou'),
     );
+  });
+
+  it('registra a cadeia de causas do erro', () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const cause = new Error('ECONNREFUSED');
+
+    new ProblemDetailsFilter().catch(
+      new InternalServerErrorException('falha ao salvar', { cause }),
+      hostFor(makeRes()),
+    );
+
+    expect(error.mock.calls[0]?.[1]).toContain('Caused by: Error: ECONNREFUSED');
+  });
+
+  it('não entra em laço com causa circular', () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const first = new Error('primeiro');
+    first.cause = new Error('segundo', { cause: first });
+
+    new ProblemDetailsFilter().catch(first, hostFor(makeRes()));
+
+    expect(String(error.mock.calls[0]?.[1]).match(/Caused by:/g)).toHaveLength(1);
   });
 
   it('só encerra a resposta se os headers já foram enviados', () => {

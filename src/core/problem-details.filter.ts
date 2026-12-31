@@ -19,7 +19,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     if (status >= 500) {
       this.logger.error(
         { requestId, message: exception instanceof Error ? exception.message : String(exception) },
-        exception instanceof Error ? exception.stack : undefined,
+        stackOf(exception),
       );
     }
 
@@ -45,6 +45,13 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         requestId,
       });
   }
+}
+
+// Só o stack: outras propriedades do erro podem carregar dados da requisição.
+function stackOf(exception: unknown): string | undefined {
+  const seen = new Set<Error>();
+  for (let e = exception; e instanceof Error && !seen.has(e); e = e.cause) seen.add(e);
+  return [...seen].map((e) => e.stack).join('\nCaused by: ') || undefined;
 }
 
 function statusOf(exception: unknown): number {
