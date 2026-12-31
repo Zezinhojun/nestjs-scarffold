@@ -23,7 +23,8 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "check": "npm run typecheck && npm run lint:check && npm run format:check && npm run test",
     "prepare": "husky",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migration:run": "nest build && node --env-file-if-exists=.env node_modules/typeorm/cli.js -d dist/core/database/data-source.js migration:run"
   },
   "dependencies": {
     "@nestjs/common": "^12.8.0",
