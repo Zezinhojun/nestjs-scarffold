@@ -8,7 +8,7 @@ export interface Mapper<T, D extends { _id: string }> {
   toDocument(entity: T): D;
 }
 
-const unavailable = /Network|ServerSelection|NotConnected|ClientClosed|TopologyClosed/;
+const unavailable = /Network|PoolCleared|ServerSelection|NotConnected|ClientClosed|TopologyClosed/;
 
 async function guard<R>(operation: PromiseLike<R>): Promise<R> {
   try {

@@ -13,6 +13,10 @@ import { Env } from '../config/env.js';
         // Sem fila de espera: com o banco fora, a requisição falha logo.
         bufferCommands: false,
         serverSelectionTimeoutMS: 2000,
+        // Banco que aceita a conexão e não responde. Uma operação legítima
+        // acima de 5 s também é cortada: aumente se o projeto precisar.
+        connectTimeoutMS: 2000,
+        socketTimeoutMS: 5000,
       }),
     }),
   ],
