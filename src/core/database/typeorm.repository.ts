@@ -5,7 +5,7 @@ import {
   Repository as OrmRepository,
 } from 'typeorm';
 
-import { Page, Repository } from './repository.js';
+import { ListOptions, Repository } from './repository.js';
 
 /**
  * Campo vazio vai como `null`, nunca `undefined`: o TypeORM ignora `undefined`
@@ -40,9 +40,12 @@ export class TypeOrmRepository<
     return model ? this.mapper.toDomain(model) : null;
   }
 
-  async findAll({ limit, offset }: Page): Promise<T[]> {
+  async findAll({ limit, offset, where = {} }: ListOptions<T>): Promise<T[]> {
     const order = { id: 'ASC' } as FindOptionsOrder<M>;
-    const models = await this.orm.find({ order, take: limit, skip: offset });
+    const filter = Object.fromEntries(
+      Object.entries(where).filter(([, value]) => value !== undefined),
+    ) as FindOptionsWhere<M>;
+    const models = await this.orm.find({ where: filter, order, take: limit, skip: offset });
     return models.map((model) => this.mapper.toDomain(model));
   }
 

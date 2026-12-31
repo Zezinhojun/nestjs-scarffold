@@ -1,4 +1,4 @@
-import { Repository } from '../../src/core/database/repository.js';
+import { Filter, Repository } from '../../src/core/database/repository.js';
 
 export type Thing = { id: string; name: string | null };
 
@@ -13,6 +13,31 @@ export function repositoryContract(name: string, create: () => Promise<Repositor
 
     const ids = async (limit: number, offset: number) =>
       (await repository.findAll({ limit, offset })).map((thing) => thing.id);
+
+    const filtered = async (where: Filter<Thing>, limit = 10, offset = 0) =>
+      (await repository.findAll({ limit, offset, where })).map((thing) => thing.id);
+
+    it('filtra por igualdade antes de paginar', async () => {
+      const rows = [
+        ['a', 'x'],
+        ['b', 'y'],
+        ['c', 'x'],
+        ['d', 'x'],
+      ] as const;
+      for (const [id, name] of rows) await repository.save({ id, name });
+
+      await expect(filtered({ name: 'x' })).resolves.toEqual(['a', 'c', 'd']);
+      await expect(filtered({ name: 'x' }, 2, 1)).resolves.toEqual(['c', 'd']);
+      await expect(filtered({ name: 'x', id: 'c' })).resolves.toEqual(['c']);
+      await expect(filtered({ name: 'z' })).resolves.toEqual([]);
+    });
+
+    it('ignora filtro vazio ou com undefined', async () => {
+      await repository.save({ id: 'a', name: 'um' });
+
+      await expect(filtered({})).resolves.toEqual(['a']);
+      await expect(filtered({ name: undefined })).resolves.toEqual(['a']);
+    });
 
     it('grava e devolve o mesmo objeto', async () => {
       await expect(repository.save({ id: 'a', name: 'um' })).resolves.toEqual({
