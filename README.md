@@ -43,7 +43,11 @@ Os testes apagam os dados dos serviços de teste.
 | `POST /auth/resend-confirmation` | `email` | 202 sempre |
 | `POST /auth/forgot-password` | `email` | 202 sempre |
 | `POST /auth/reset-password` | `token`, `password` | 204; encerra as sessões e confirma o e-mail |
-| `POST /auth/login` | `email`, `password` | `accessToken`, `refreshToken`, `expiresIn`; 403 se o e-mail não foi confirmado |
+| `POST /auth/login` | `email`, `password`, `deviceToken?` | dispositivo conhecido: `accessToken`, `refreshToken`, `expiresIn`; novo: 202 `challengeId` e código por e-mail; 403 sem e-mail confirmado |
+| `POST /auth/verify-device` | `challengeId`, `code` | tokens e um `deviceToken`; 400 |
+| `GET /auth/sessions` | `Authorization: Bearer` | `id`, `createdAt`, `lastUsedAt`, `userAgent`, `ip`, `current` |
+| `DELETE /auth/sessions/:id` | `Authorization: Bearer` | 204; só as próprias, e esquece o dispositivo |
+| `DELETE /auth/sessions` | `Authorization: Bearer` | 204; encerra todas e esquece os dispositivos |
 | `POST /auth/refresh` | `refreshToken` | par novo; o antigo deixa de valer |
 | `POST /auth/logout` | `Authorization: Bearer` | 204 |
 | `GET /me` | `Authorization: Bearer` | `id`, `email` |
@@ -52,6 +56,10 @@ Os testes apagam os dados dos serviços de teste.
 - Reusar um refresh token antigo encerra a sessão: o cliente não pode renovar duas vezes em paralelo.
 - Cinco falhas de login por e-mail e IP, ou cinco cadastros por IP, em 15 minutos: 429. Atrás de um proxy, todos teriam o mesmo IP; isso não está configurado.
 - Sem o Redis, login e rotas protegidas respondem 503.
+
+## Dispositivos
+
+Guarde o `deviceToken` e envie-o no login: ele evita o código, não a senha, e vale 90 dias sem uso. O código tem 6 dígitos, vale 10 minutos e é anulado no quinto erro; cada usuário e cada IP podem pedir 5 em 15 minutos. Redefinir a senha encerra as sessões e esquece os dispositivos.
 
 ## E-mail
 

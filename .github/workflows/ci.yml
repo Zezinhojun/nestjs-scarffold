@@ -42,7 +42,9 @@ jobs:
           code=$(docker compose logs app | grep -o '"token":"[A-Za-z0-9_-]*"' | tail -1 | cut -d'"' -f4)
           confirm="{\"token\":\"$code\",\"password\":\"uma senha de ci\"}"
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d "$confirm" localhost:3000/auth/confirm-email)" = 204
-          token=$(curl -sf -H 'content-type: application/json' -d "$body" localhost:3000/auth/login | jq -r .accessToken)
+          challenge=$(curl -sf -H 'content-type: application/json' -d "$body" localhost:3000/auth/login | jq -r .challengeId)
+          code=$(docker compose logs app | grep -o '"code":"[0-9]*"' | tail -1 | cut -d'"' -f4)
+          token=$(curl -sf -H 'content-type: application/json' -d "{\"challengeId\":\"$challenge\",\"code\":\"$code\"}" localhost:3000/auth/verify-device | jq -r .accessToken)
           curl -sf -H "authorization: Bearer $token" localhost:3000/me | jq -e '.email == "ci@example.com"'
       - name: Docker logs
         if: failure()
