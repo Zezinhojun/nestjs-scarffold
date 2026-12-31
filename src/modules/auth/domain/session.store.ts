@@ -16,4 +16,5 @@ export abstract class SessionStore {
     ttlSeconds: number,
   ): Promise<boolean>;
   abstract delete(id: string): Promise<void>;
+  abstract deleteByUser(userId: string): Promise<void>;
 }

@@ -34,6 +34,11 @@ export class InMemorySessionStore implements SessionStore {
     return Promise.resolve();
   }
 
+  deleteByUser(userId: string): Promise<void> {
+    for (const [id, row] of this.rows) if (row.session.userId === userId) this.rows.delete(id);
+    return Promise.resolve();
+  }
+
   private live(id: string): Row | undefined {
     const row = this.rows.get(id);
     return row && row.expiresAt > Date.now() ? row : undefined;

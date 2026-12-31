@@ -10,4 +10,7 @@ export class UserModel {
 
   @Column('varchar')
   passwordHash!: string;
+
+  @Column('boolean', { default: false })
+  emailConfirmed!: boolean;
 }

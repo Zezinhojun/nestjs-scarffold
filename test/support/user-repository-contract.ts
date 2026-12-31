@@ -10,7 +10,9 @@ export function userRepositoryContract(name: string, create: () => Promise<UserR
 
     it('não insere o mesmo e-mail duas vezes, nem ao mesmo tempo', async () => {
       const results = await Promise.all(
-        ['1', '2'].map((id) => repository.insert({ id, email: 'a@b.com', passwordHash: 'h' })),
+        ['1', '2'].map((id) =>
+          repository.insert({ id, email: 'a@b.com', passwordHash: 'h', emailConfirmed: false }),
+        ),
       );
 
       expect(results.sort()).toEqual([false, true]);
@@ -19,10 +21,27 @@ export function userRepositoryContract(name: string, create: () => Promise<UserR
     });
 
     it('grava o que foi inserido', async () => {
-      const user = { id: '1', email: 'a@b.com', passwordHash: 'h' };
+      const user = { id: '1', email: 'a@b.com', passwordHash: 'h', emailConfirmed: false };
 
       await expect(repository.insert(user)).resolves.toBe(true);
       await expect(repository.findById('1')).resolves.toEqual(user);
+    });
+
+    it('confirma o e-mail e troca a senha sem mexer no resto', async () => {
+      const user = { id: '1', email: 'a@b.com', passwordHash: 'h', emailConfirmed: false };
+      const other = { ...user, id: '2', email: 'c@d.com' };
+      await repository.insert(user);
+      await repository.insert(other);
+
+      await repository.confirmEmail('1');
+      await expect(repository.findById('1')).resolves.toEqual({ ...user, emailConfirmed: true });
+
+      await repository.setPassword('2', 'novo');
+      await expect(repository.findById('2')).resolves.toEqual({
+        ...other,
+        passwordHash: 'novo',
+        emailConfirmed: true,
+      });
     });
   });
 }

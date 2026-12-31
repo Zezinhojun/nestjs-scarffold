@@ -15,7 +15,18 @@ redis.call('EXPIRE', KEYS[1], ARGV[3])
 return 1
 `;
 
+const deleteByUser = `
+for _, id in ipairs(redis.call('SMEMBERS', KEYS[1])) do
+  redis.call('DEL', 'session:' .. id)
+end
+redis.call('DEL', KEYS[1])
+return 1
+`;
+
 const keyOf = (id: string) => `session:${id}`;
+const userKeyOf = (userId: string) => `user-sessions:${userId}`;
+// O índice dura o máximo de uma sessão; renovado a cada login.
+const indexSeconds = 90 * 24 * 60 * 60;
 
 @Injectable()
 export class RedisSessionStore implements SessionStore {
@@ -27,6 +38,8 @@ export class RedisSessionStore implements SessionStore {
         .multi()
         .hSet(keyOf(id), { userId, createdAt: String(createdAt), hash })
         .expire(keyOf(id), ttl)
+        .sAdd(userKeyOf(userId), id)
+        .expire(userKeyOf(userId), indexSeconds)
         .exec(),
     );
   }
@@ -46,5 +59,9 @@ export class RedisSessionStore implements SessionStore {
 
   async delete(id: string): Promise<void> {
     await this.redis.run((client) => client.del(keyOf(id)));
+  }
+
+  async deleteByUser(userId: string): Promise<void> {
+    await this.redis.run((client) => client.eval(deleteByUser, { keys: [userKeyOf(userId)] }));
   }
 }

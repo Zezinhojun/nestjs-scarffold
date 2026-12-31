@@ -46,7 +46,7 @@ export class AuthService {
   async register(email: string, password: string, ip: string): Promise<void> {
     await this.limit(`register:${ip}`);
     const passwordHash = await hashPassword(password);
-    await this.users.insert({ id: randomUUID(), email, passwordHash });
+    await this.users.insert({ id: randomUUID(), email, passwordHash, emailConfirmed: false });
   }
 
   async login(email: string, password: string, ip: string): Promise<Tokens> {

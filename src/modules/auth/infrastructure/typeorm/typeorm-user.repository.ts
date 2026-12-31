@@ -7,7 +7,12 @@ import { User } from '../../domain/user.js';
 import { UserRepository } from '../../domain/user.repository.js';
 import { UserModel } from './user.model.js';
 
-const toUser = ({ id, email, passwordHash }: UserModel): User => ({ id, email, passwordHash });
+const toUser = ({ id, email, passwordHash, emailConfirmed }: UserModel): User => ({
+  id,
+  email,
+  passwordHash,
+  emailConfirmed,
+});
 
 @Injectable()
 export class TypeOrmUserRepository
@@ -34,5 +39,14 @@ export class TypeOrmUserRepository
       if (code === '23505') return false;
       throw error;
     }
+  }
+
+  // Atualizações parciais: gravar o usuário inteiro poderia trazer de volta a senha antiga.
+  async confirmEmail(id: string): Promise<void> {
+    await this.users.update(id, { emailConfirmed: true });
+  }
+
+  async setPassword(id: string, passwordHash: string): Promise<void> {
+    await this.users.update(id, { passwordHash, emailConfirmed: true });
   }
 }

@@ -17,4 +17,17 @@ export class InMemoryUserRepository extends InMemoryRepository<User> implements 
     await this.save(user);
     return true;
   }
+
+  async confirmEmail(id: string): Promise<void> {
+    await this.patch(id, { emailConfirmed: true });
+  }
+
+  async setPassword(id: string, passwordHash: string): Promise<void> {
+    await this.patch(id, { passwordHash, emailConfirmed: true });
+  }
+
+  private async patch(id: string, changes: Partial<User>): Promise<void> {
+    const user = await this.findById(id);
+    if (user) await this.update({ ...user, ...changes });
+  }
 }
