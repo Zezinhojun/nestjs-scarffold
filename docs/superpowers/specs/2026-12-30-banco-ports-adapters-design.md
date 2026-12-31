@@ -73,3 +73,12 @@ Nomes internos, forma do mapeamento, limites de paginação.
 - O autor pediu para praticar as skills instaladas: `writing-plans`, `executing-plans` com TDD, `ponytail-review` a cada mudança de código, `security-audit` sobre a mudança (banco, senhas, Docker) e `archify` para um diagrama das portas e adapters.
 - Proposta: tudo entra no PR #6, começando pelo merge da `develop`; título e descrição do PR são reescritos.
 - Proposta: `findAll` devolve só a lista, sem total.
+
+## Catálogo de tecnologias (decidido em 2026-12-30)
+
+O scaffold serve de base a qualquer projeto (API, monolito, microsserviços, WebSocket). O catálogo de tecnologias é aberto e cresce aos poucos.
+
+- Só o SQLite tem código e testes no scaffold.
+- As demais tecnologias ficam documentadas em `docs/tecnologias/`; o projeto que as escolher implementa e testa.
+- Este ciclo entrega o guia do PostgreSQL. MongoDB, Redis, WebSocket e microsserviços vêm em ciclo próprio.
+- Por último, o `CLAUDE.md` passa a mandar perguntar o tipo de projeto e as tecnologias antes de montar um projeto.
