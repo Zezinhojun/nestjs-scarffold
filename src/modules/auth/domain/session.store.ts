@@ -3,6 +3,12 @@ export interface Session {
   userId: string;
   /** Milissegundos desde 1970: o login. */
   createdAt: number;
+  /** O login ou a última renovação. */
+  lastUsedAt: number;
+  userAgent: string;
+  ip: string;
+  /** Hash do `deviceToken` em que a sessão nasceu. */
+  deviceHash: string;
 }
 
 export abstract class SessionStore {
@@ -17,4 +23,6 @@ export abstract class SessionStore {
   ): Promise<boolean>;
   abstract delete(id: string): Promise<void>;
   abstract deleteByUser(userId: string): Promise<void>;
+  /** As sessões vivas do usuário, da mais antiga para a mais nova. */
+  abstract listByUser(userId: string): Promise<Session[]>;
 }

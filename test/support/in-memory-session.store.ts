@@ -25,7 +25,8 @@ export class InMemorySessionStore implements SessionStore {
       this.rows.delete(id);
       return Promise.resolve(false);
     }
-    this.rows.set(id, { session: row.session, hash: newHash, expiresAt: Date.now() + ttl * 1000 });
+    const session = { ...row.session, lastUsedAt: Date.now() };
+    this.rows.set(id, { session, hash: newHash, expiresAt: Date.now() + ttl * 1000 });
     return Promise.resolve(true);
   }
 
@@ -37,6 +38,14 @@ export class InMemorySessionStore implements SessionStore {
   deleteByUser(userId: string): Promise<void> {
     for (const [id, row] of this.rows) if (row.session.userId === userId) this.rows.delete(id);
     return Promise.resolve();
+  }
+
+  listByUser(userId: string): Promise<Session[]> {
+    const sessions = [...this.rows.keys()]
+      .flatMap((id) => this.live(id)?.session ?? [])
+      .filter((session) => session.userId === userId)
+      .sort((a, b) => a.createdAt - b.createdAt);
+    return Promise.resolve(sessions.map((session) => ({ ...session })));
   }
 
   private live(id: string): Row | undefined {

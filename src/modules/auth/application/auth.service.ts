@@ -117,7 +117,16 @@ export class AuthService {
   }
 
   private async startSession(userId: string): Promise<Tokens> {
-    const session = { id: randomUUID(), userId, createdAt: Date.now() };
+    const now = Date.now();
+    const session = {
+      id: randomUUID(),
+      userId,
+      createdAt: now,
+      lastUsedAt: now,
+      userAgent: '',
+      ip: '',
+      deviceHash: '',
+    };
     const refreshToken = newRefreshToken(session.id);
     await this.sessions.create(session, sha256(refreshToken), idleSeconds);
     return this.tokens(userId, session.id, refreshToken);

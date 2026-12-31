@@ -1,4 +1,6 @@
 import { AttemptCounter } from '../../src/modules/auth/domain/attempt.counter.js';
+import { ChallengeStore } from '../../src/modules/auth/domain/challenge.store.js';
+import { DeviceStore } from '../../src/modules/auth/domain/device.store.js';
 import { SessionStore } from '../../src/modules/auth/domain/session.store.js';
 import { TokenStore } from '../../src/modules/auth/domain/token.store.js';
 
@@ -6,7 +8,15 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function sessionStoreContract(name: string, create: () => Promise<SessionStore>): void {
   describe(`contrato de sessões: ${name}`, () => {
-    const session = { id: 's1', userId: 'u1', createdAt: 1000 };
+    const session = {
+      id: 's1',
+      userId: 'u1',
+      createdAt: 1000,
+      lastUsedAt: 1000,
+      userAgent: 'ua',
+      ip: '1.2.3.4',
+      deviceHash: 'd1',
+    };
     let store: SessionStore;
 
     beforeEach(async () => {
@@ -17,7 +27,9 @@ export function sessionStoreContract(name: string, create: () => Promise<Session
       await store.create(session, 'h1', 60);
 
       await expect(store.rotate('s1', 'h1', 'h2', 60)).resolves.toBe(true);
-      await expect(store.find('s1')).resolves.toEqual(session);
+      const rotated = await store.find('s1');
+      expect(rotated).toEqual({ ...session, lastUsedAt: rotated?.lastUsedAt });
+      expect(rotated?.lastUsedAt).toBeGreaterThan(session.lastUsedAt);
       await expect(store.rotate('s1', 'h1', 'h3', 60)).resolves.toBe(false);
       await expect(store.find('s1')).resolves.toBeNull();
     });
@@ -55,6 +67,15 @@ export function sessionStoreContract(name: string, create: () => Promise<Session
       await expect(store.find('s1')).resolves.toBeNull();
       await expect(store.find('s2')).resolves.toBeNull();
       await expect(store.find('s3')).resolves.not.toBeNull();
+    });
+
+    it('lista só as sessões vivas do usuário', async () => {
+      await store.create(session, 'h1', 60);
+      await store.create({ ...session, id: 's2' }, 'h2', 60);
+      await store.create({ ...session, id: 's3', userId: 'u2' }, 'h3', 60);
+      await store.delete('s2');
+
+      await expect(store.listByUser('u1')).resolves.toEqual([session]);
     });
 
     it('expira', async () => {
@@ -126,6 +147,74 @@ export function tokenStoreContract(name: string, create: () => Promise<TokenStor
       await sleep(1100);
 
       await expect(tokens.find('confirm', 'a')).resolves.toBeNull();
+    });
+  });
+}
+
+export function deviceStoreContract(name: string, create: () => Promise<DeviceStore>): void {
+  describe(`contrato de dispositivos: ${name}`, () => {
+    let devices: DeviceStore;
+
+    beforeEach(async () => {
+      devices = await create();
+    });
+
+    it('só o dono conhece, até ser esquecido', async () => {
+      await devices.remember('u1', 'a', 60);
+      await devices.remember('u1', 'b', 60);
+
+      await expect(devices.touch('u1', 'a', 60)).resolves.toBe(true);
+      await expect(devices.touch('u2', 'a', 60)).resolves.toBe(false);
+      await devices.forget('u1', 'a');
+      await expect(devices.touch('u1', 'a', 60)).resolves.toBe(false);
+      await devices.forgetAll('u1');
+      await expect(devices.touch('u1', 'b', 60)).resolves.toBe(false);
+    });
+
+    it('expira', async () => {
+      await devices.remember('u1', 'a', 1);
+      await sleep(1100);
+
+      await expect(devices.touch('u1', 'a', 60)).resolves.toBe(false);
+    });
+  });
+}
+
+export function challengeStoreContract(name: string, create: () => Promise<ChallengeStore>): void {
+  describe(`contrato de desafios: ${name}`, () => {
+    const challenge = { userId: 'u1', passwordHash: 'p' };
+    let challenges: ChallengeStore;
+
+    beforeEach(async () => {
+      challenges = await create();
+    });
+
+    it('o código certo vale uma vez, mesmo em paralelo', async () => {
+      await challenges.create('c1', challenge, 'ok', 60);
+
+      const results = await Promise.all([
+        challenges.answer('c1', 'ok'),
+        challenges.answer('c1', 'ok'),
+      ]);
+
+      expect(results.filter(Boolean)).toEqual([challenge]);
+    });
+
+    it('aceita depois de 4 erros e não depois de 5', async () => {
+      await challenges.create('c1', challenge, 'ok', 60);
+      await challenges.create('c2', challenge, 'ok', 60);
+      for (let i = 0; i < 4; i++) await challenges.answer('c1', 'x');
+      for (let i = 0; i < 5; i++) await challenges.answer('c2', 'x');
+
+      await expect(challenges.answer('c1', 'ok')).resolves.toEqual(challenge);
+      await expect(challenges.answer('c2', 'ok')).resolves.toBeNull();
+    });
+
+    it('expira', async () => {
+      await challenges.create('c1', challenge, 'ok', 1);
+      await sleep(1100);
+
+      await expect(challenges.answer('c1', 'ok')).resolves.toBeNull();
     });
   });
 }
