@@ -1,38 +1,62 @@
-# nestjs-scarffold
+# nestjs-scaffold
 
 Base para novos projetos NestJS 12 (ESM): log por requisição, erros padronizados, validação de entrada, Swagger e banco de dados com ports e adapters.
 
-## Requisitos
+## Começar um projeto
 
-Node 24.15 ou mais novo e npm.
-
-## Comandos
+Precisa de Node 24.15 ou mais novo (`nvm use`), npm e um shell POSIX. Docker é opcional.
 
 ```bash
+git clone git@github.com:Zezinhojun/nestjs-scarffold.git meu-projeto
+cd meu-projeto
+rm -rf .git && git init   # histórico novo; os hooks de commit precisam do git
 npm ci
-npm run start:dev   # desenvolvimento
-npm run check       # tipos, lint, formatação e testes unitários
-npm run test:e2e
+```
+
+Depois:
+
+1. Troque o nome em `package.json` (`npm pkg set name=meu-projeto && npm install --package-lock-only`) e o título deste README.
+2. Escreva os seus módulos a partir do [exemplo](#módulos-e-adapters).
+3. [Apague o exemplo](#apagar-o-exemplo).
+
+## Rodar
+
+```bash
+npm run start:dev                  # desenvolvimento, http://localhost:3000
 npm run build && npm run start:prod
 ```
 
-Funciona sem `.env`. Para mudar algo, copie `.env.example` para `.env`. A porta vem de `PORT` (padrão 3000).
+Funciona sem `.env`. Para mudar algo, copie `.env.example` para `.env`.
 
-## O que já vem pronto
+| Variável | Valor |
+|---|---|
+| `PORT` | padrão 3000 |
+| `NODE_ENV` | `production` desliga o Swagger e o exemplo, e liga o log em JSON |
+| `DB_TYPE` | `sqlite` (padrão) ou `postgres` |
+| `DB_SQLITE_PATH` | padrão `data/app.sqlite` |
+| `POSTGRES_*` | só com `postgres`: veja o [guia](docs/tecnologias/postgresql.md) |
+| `POSTGRES_SSL` | `true` cifra a conexão; use com banco remoto |
+
+| Comando | Faz |
+|---|---|
+| `npm run check` | tipos, lint, formatação e testes unitários |
+| `npm run test` | testes unitários |
+| `npm run test:e2e` | testes e2e, sempre em SQLite na memória |
+| `npm run migration:run` | roda as migrations pendentes (necessário no PostgreSQL) |
+
+## O que vem pronto
 
 O que vale para todo o projeto fica em `src/core/`. O projeto usa ESM: imports relativos terminam em `.js`.
 
 ### Documentação da API
 
-Swagger em `http://localhost:3000/docs` (JSON em `/docs-json`). Fica desligado com `NODE_ENV=production`, que o `npm run start:prod` já define quando a variável não existe. Se iniciar de outra forma, defina-a.
+Swagger em `/docs` (JSON em `/docs-json`). Fica desligado com `NODE_ENV=production`, que o `start:prod` e a imagem Docker já definem. Se iniciar de outra forma, defina-a.
 
 ### Log por requisição
 
-Registra método, caminho sem query string, status, `aborted`, duração e ID. Não registra corpo nem headers.
-`aborted: true` indica que a conexão fechou antes de a resposta ser enviada.
+Registra método, caminho sem query string, status, `aborted`, duração e ID. Não registra corpo nem headers. `aborted: true` indica que a conexão fechou antes de a resposta ser enviada.
 
 O ID vem do header `X-Request-Id` (até 128 letras, números, `.`, `_` ou `-`) ou é gerado, e volta no mesmo header.
-Com `NODE_ENV=production`, o log sai em JSON.
 
 ### Erros
 
@@ -65,20 +89,23 @@ class CreateUserDto {
 
 Dois cuidados: um parâmetro numérico inválido vira `NaN` (use `ParseIntPipe`), e um DTO dentro de outro só é validado com `@ValidateNested()` e `@Type()`.
 
-### Banco de dados
+## O que não vem pronto
 
-SQLite por padrão, em `data/app.sqlite`, criado ao subir. Outras tecnologias: [`docs/tecnologias/`](docs/tecnologias/README.md).
+Acrescente conforme o projeto, antes de expor a aplicação:
 
-| Variável | Valor |
-|---|---|
-| `DB_TYPE` | `sqlite` (padrão) ou `postgres` |
-| `DB_SQLITE_PATH` | padrão `data/app.sqlite` |
+- autenticação e autorização;
+- limite de requisições;
+- CORS e headers de segurança.
+
+## Banco de dados
+
+SQLite por padrão, criado ao subir. Outras tecnologias: [`docs/tecnologias/`](docs/tecnologias/README.md).
 
 `synchronize` fica sempre desligado: toda mudança de tabela é uma migration em `src/migrations/`, registrada em `src/migrations/index.ts`. No SQLite as pendentes rodam ao subir.
 
-## Ports e adapters
+## Módulos e adapters
 
-`src/modules/example/` é o modelo de módulo. Ele não tem autenticação, por isso **não é carregado com `NODE_ENV=production`** (o padrão da imagem Docker e do `start:prod`):
+`src/modules/example/` é o modelo de módulo, com ports e adapters:
 
 ```
 HTTP → ItemsController → ItemsService → ItemRepository (porta)
@@ -87,7 +114,6 @@ HTTP → ItemsController → ItemsService → ItemRepository (porta)
                            InMemoryRepository ┘  adapter de teste
 ```
 
-
 | Pasta | Contém | Pode importar ORM? |
 |---|---|---|
 | `domain/` | entidade e porta (classe abstrata) | não |
@@ -95,7 +121,7 @@ HTTP → ItemsController → ItemsService → ItemRepository (porta)
 | `infrastructure/typeorm/` | modelo, mapeamento e adapter | sim |
 | `http/` | controller e DTOs | não |
 
-**Criar um módulo:** copie a pasta `example`, renomeie, crie a migration e importe o módulo no `AppModule`.
+**Criar um módulo:** copie a pasta `example`, renomeie, crie a migration e coloque o módulo direto nos `imports` do `AppModule`. Não use o `ConditionalModule`: ele serve só para manter o exemplo fora de produção.
 
 **Trocar de adapter:** escreva outra classe que cumpra a porta e mude uma linha do módulo:
 
@@ -105,12 +131,19 @@ HTTP → ItemsController → ItemsService → ItemRepository (porta)
 
 Outro ORM precisa de uma base própria (como `src/core/database/typeorm.repository.ts`), dos modelos e da troca do `DatabaseModule` e das migrations. O serviço e o controller não mudam. Rode o contrato de `test/support/repository-contract.ts` contra o adapter novo.
 
-Depois que o projeto tiver os seus módulos, apague `example`, o teste `test/items.e2e-spec.ts` e a migration de `items` e o passo da CI que chama `/items`.
+### Apagar o exemplo
 
-### Docker
+O exemplo não tem autenticação, por isso não é carregado em produção.
+
+1. Apague `src/modules/example/`, `src/migrations/1798679000000-create-items.ts`, `test/items.e2e-spec.ts` e `test/example-module.e2e-spec.ts`.
+2. Em `src/app.module.ts`, tire o `ConditionalModule` e o `ExampleModule`.
+3. Em `src/migrations/index.ts`, tire `CreateItems1798679000000`.
+4. Em `.github/workflows/ci.yml`, no passo "Docker image", troque a espera em `/items` por `/` e tire as linhas que criam um item e conferem `ItemResponseDto`.
+
+## Docker
 
 ```bash
 docker compose up --build
 ```
 
-Sobe a aplicação com SQLite num volume.
+Sobe a aplicação em `http://localhost:3000`, com SQLite num volume. A imagem roda com `NODE_ENV=production`: `/docs` e `/items` respondem 404. Use `npm run start:dev` para vê-los.
