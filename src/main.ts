@@ -8,6 +8,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: new ConsoleLogger({ json: process.env.NODE_ENV === 'production' }),
   });
+  // Sem isto o Node, como PID 1 no contêiner, ignora o SIGTERM.
+  app.enableShutdownHooks();
   setupSwagger(app);
   await app.listen(process.env.PORT ?? 3000);
 }
