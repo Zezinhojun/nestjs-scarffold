@@ -20,7 +20,9 @@ jobs:
         run: npm run check
 
       - name: E2E tests
-        run: npm run test:e2e
+        run: |
+          docker compose --profile test up -d --wait postgres-test redis-test
+          npm run test:e2e
 
       - name: Build
         run: npm run build
@@ -28,11 +30,17 @@ jobs:
       - name: Docker image
         run: |
           docker compose config --quiet
+          docker compose up -d --wait postgres redis
           docker build -t app .
-          docker run -d --name app -p 3000:3000 -e NODE_ENV=development app
-          for i in $(seq 1 30); do curl -sf localhost:3000/items && break; sleep 1; done
-          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d '{"name":"ci"}' localhost:3000/items)" = 201
-          curl -sf localhost:3000/docs-json | jq -e '.components.schemas.ItemResponseDto.properties.name'
+          env=(--network host -e PORT=3001 -e DB_TYPE=postgres -e POSTGRES_HOST=127.0.0.1 -e POSTGRES_PORT=5434
+            -e POSTGRES_USER=chat -e POSTGRES_PASSWORD=chat -e POSTGRES_DB=chat
+            -e REDIS_URL=redis://127.0.0.1:6381 -e AUTH_URL=http://127.0.0.1:3000)
+          docker run --rm "${env[@]}" app node node_modules/typeorm/cli.js -d dist/core/database/data-source.js migration:run
+          docker run -d --name app "${env[@]}" app
+          for i in $(seq 1 30); do curl -sf localhost:3001/ && break; sleep 1; done
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+            -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' localhost:3001/ws || true)
+          test "$code" = 101
       - name: Docker logs
         if: failure()
         run: docker logs app

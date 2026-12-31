@@ -1,149 +1,97 @@
-# nestjs-scaffold
+# chat
 
-Base para novos projetos NestJS 12 (ESM): log por requisição, erros padronizados, validação de entrada, Swagger e banco de dados com ports e adapters.
-
-## Começar um projeto
-
-Precisa de Node 24.15 ou mais novo (`nvm use`), npm e um shell POSIX. Docker é opcional.
-
-```bash
-git clone git@github.com:Zezinhojun/nestjs-scarffold.git meu-projeto
-cd meu-projeto
-rm -rf .git && git init   # histórico novo; os hooks de commit precisam do git
-npm ci
-```
-
-Depois:
-
-1. Troque o nome em `package.json` (`npm pkg set name=meu-projeto && npm install --package-lock-only`) e o título deste README.
-2. Escreva os seus módulos a partir do [exemplo](#módulos-e-adapters).
-3. [Apague o exemplo](#apagar-o-exemplo).
+Chat em tempo real por salas, só de API, em NestJS 12. Só entra quem tem login na `api-de-login`. Várias instâncias repassam as mensagens entre si pelo Redis; o histórico fica no PostgreSQL.
 
 ## Rodar
 
+Precisa de Node 24.15 ou mais novo (`nvm use`), Docker e a `api-de-login` no ar em `http://127.0.0.1:3000`.
+
 ```bash
-npm run start:dev                  # desenvolvimento, http://localhost:3000
-npm run build && npm run start:prod
+npm ci
+cp .env.example .env
+docker compose up -d --wait postgres redis
+npm run migration:run
+npm run build
+PORT=3001 npm run start:prod
+PORT=3002 npm run start:prod   # em outro terminal: a segunda instância
 ```
 
-Funciona sem `.env`. Para mudar algo, copie `.env.example` para `.env`.
+A aplicação roda na máquina, não no compose: a API de login só atende em `127.0.0.1`.
 
 | Variável | Valor |
 |---|---|
-| `PORT` | padrão 3000 |
-| `NODE_ENV` | `production` desliga o Swagger e o exemplo, e liga o log em JSON |
-| `DB_TYPE` | `sqlite` (padrão) ou `postgres` |
-| `DB_SQLITE_PATH` | padrão `data/app.sqlite` |
-| `POSTGRES_*` | só com `postgres`: veja o [guia](docs/tecnologias/postgresql.md) |
-| `POSTGRES_SSL` | `true` cifra a conexão; use com banco remoto |
+| `AUTH_URL` | endereço da API de login, obrigatória |
+| `REDIS_URL` | obrigatória |
+| `DB_TYPE` | tem de ser `postgres` |
+| `POSTGRES_*` | veja o `.env.example` |
+| `PORT` | padrão 3000; aqui, 3001 |
 
-| Comando | Faz |
-|---|---|
-| `npm run check` | tipos, lint, formatação e testes unitários |
-| `npm run test` | testes unitários |
-| `npm run test:e2e` | testes e2e, sempre em SQLite na memória |
-| `npm run migration:run` | roda as migrations pendentes (necessário no PostgreSQL) |
+A aplicação não sobe sem essas variáveis. Se o Redis estiver fora, ela sobe, mas recusa conexões (1013) até ele voltar.
 
-## O que vem pronto
+## Protocolo
 
-O que vale para todo o projeto fica em `src/core/`. O projeto usa ESM: imports relativos terminam em `.js`.
+Um WebSocket em `/ws`. Cada quadro é `{"event": "...", "data": {...}}`.
 
-### Documentação da API
-
-Swagger em `/docs` (JSON em `/docs-json`). Fica desligado com `NODE_ENV=production`, que o `start:prod` e a imagem Docker já definem. Se iniciar de outra forma, defina-a.
-
-### Log por requisição
-
-Registra método, caminho sem query string, status, `aborted`, duração e ID. Não registra corpo nem headers. `aborted: true` indica que a conexão fechou antes de a resposta ser enviada.
-
-O ID vem do header `X-Request-Id` (até 128 letras, números, `.`, `_` ou `-`) ou é gerado, e volta no mesmo header.
-
-### Erros
-
-Respostas `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)):
-
-```json
-{
-  "type": "about:blank",
-  "title": "Bad Request",
-  "status": 400,
-  "detail": "Dados inválidos",
-  "errors": ["email must be an email"],
-  "instance": "/users",
-  "requestId": "3f1c…"
-}
+```js
+const socket = new WebSocket('ws://127.0.0.1:3001/ws');
+const send = (event, data) => socket.send(JSON.stringify({ event, data }));
+socket.onmessage = ({ data }) => console.log(data);
+socket.onopen = () => {
+  send('auth', { token }); // o accessToken da API de login
+  send('nickname', { nickname: 'ana' }); // só na primeira vez
+  send('join', { room: 'geral' });
+  send('message', { room: 'geral', text: 'oi' });
+};
 ```
 
-Erros 5xx respondem `"detail": "Erro interno"`; o motivo fica só no log.
-
-### Validação
-
-Declare um DTO com decorators do `class-validator`, num arquivo `*.dto.ts`: só assim os campos aparecem no Swagger. Campos não declarados são recusados com 400.
-
-```ts
-class CreateUserDto {
-  @IsEmail()
-  email!: string;
-}
-```
-
-Dois cuidados: um parâmetro numérico inválido vira `NaN` (use `ParseIntPipe`), e um DTO dentro de outro só é validado com `@ValidateNested()` e `@Type()`.
-
-## O que não vem pronto
-
-Acrescente conforme o projeto, antes de expor a aplicação:
-
-- autenticação e autorização;
-- limite de requisições;
-- CORS e headers de segurança.
-
-## Banco de dados
-
-SQLite por padrão, criado ao subir. Outras tecnologias: [`docs/tecnologias/`](docs/tecnologias/README.md).
-
-`synchronize` fica sempre desligado: toda mudança de tabela é uma migration em `src/migrations/`, registrada em `src/migrations/index.ts`. No SQLite as pendentes rodam ao subir.
-
-## Módulos e adapters
-
-`src/modules/example/` é o modelo de módulo, com ports e adapters:
-
-```
-HTTP → ItemsController → ItemsService → ItemRepository (porta)
-                                              ▲
-                        TypeOrmItemRepository ┤  adapter padrão → SQLite
-                           InMemoryRepository ┘  adapter de teste
-```
-
-| Pasta | Contém | Pode importar ORM? |
+| Você manda | `data` | Recebe |
 |---|---|---|
-| `domain/` | entidade e porta (classe abstrata) | não |
-| `application/` | regra de negócio, depende só da porta | não |
-| `infrastructure/typeorm/` | modelo, mapeamento e adapter | sim |
-| `http/` | controller e DTOs | não |
+| `auth` | `{token}` | `ready {nickname \| null}` |
+| `nickname` | `{nickname}` | `ready {nickname}` |
+| `join` | `{room}` | `history {room, messages}` (as últimas 50) |
+| `leave` | `{room}` | `left {room}` |
+| `message` | `{room, text}` | `message {id, room, nickname, text, sentAt}`, para a sala toda |
 
-**Criar um módulo:** copie a pasta `example`, renomeie, crie a migration e coloque o módulo direto nos `imports` do `AppModule`. Não use o `ConditionalModule`: ele serve só para manter o exemplo fora de produção.
+Regras:
 
-**Trocar de adapter:** escreva outra classe que cumpra a porta e mude uma linha do módulo:
+- `auth` é o primeiro quadro, em até 5 s. O token nunca vai na URL.
+- O token vale 15 minutos: mande `auth` de novo com o token novo antes disso. A cada minuto o servidor o confere na API de login.
+- Apelido: 3 a 20 entre `a-z`, `0-9` e `_`; único e fixo.
+- Sala: 1 a 30 entre `a-z`, `0-9`, `_` e `-`; passa a existir quando alguém entra, e é aberta a todos. Até 10 por conexão.
+- Mensagem: 1 a 1000 caracteres.
+- Limites: 10 mensagens a cada 10 s por usuário; 30 quadros a cada 10 s por conexão; quadro de 8 KiB; 5 conexões por usuário em cada instância.
 
-```ts
-{ provide: ItemRepository, useClass: TypeOrmItemRepository }
+Erros chegam como `error {code, detail}`: `invalid`, `nickname_required`, `nickname_taken`, `nickname_fixed`, `not_in_room`, `too_many_rooms`, `rate_limited`, `unavailable`. A conexão continua.
+
+| Fechamento | Motivo |
+|---|---|
+| 1001 | a instância está encerrando |
+| 1008 | quadros demais |
+| 1009 | quadro grande demais |
+| 1013 | Redis, banco ou API de login indisponível; tente de novo |
+| 4401 | sem autenticação válida, ou sessão encerrada |
+| 4429 | conexões demais deste usuário |
+
+Ao reconectar, use o `history` para recuperar o que perdeu e o `id` para descartar repetidas. Se `message` responder `unavailable`, a mensagem pode ter sido gravada: reenviar pode duplicar.
+
+## Testar
+
+```bash
+npm run check                                                  # tipos, lint, formatação e unitários
+docker compose --profile test up -d --wait postgres-test redis-test
+npm run test:e2e                                               # duas instâncias, PostgreSQL e Redis de verdade
 ```
 
-Outro ORM precisa de uma base própria (como `src/core/database/typeorm.repository.ts`), dos modelos e da troca do `DatabaseModule` e das migrations. O serviço e o controller não mudam. Rode o contrato de `test/support/repository-contract.ts` contra o adapter novo.
+## Organização
 
-### Apagar o exemplo
+`src/modules/chat/`: `domain/` (portas), `application/` (`ChatService`, as regras e o protocolo, sem saber de WebSocket, ORM ou Redis), `infrastructure/` (PostgreSQL, Redis, API de login) e `ws/` (o gateway).
 
-O exemplo não tem autenticação, por isso não é carregado em produção.
+O que vem do scaffold (log, erros, Swagger em `/docs`) continua em `src/core/`.
+
+## Exemplo do scaffold
+
+`src/modules/example/` ainda está aqui. Ele não tem autenticação e não é carregado com `NODE_ENV=production`. Para apagar:
 
 1. Apague `src/modules/example/`, `src/migrations/1798679000000-create-items.ts`, `test/items.e2e-spec.ts` e `test/example-module.e2e-spec.ts`.
 2. Em `src/app.module.ts`, tire o `ConditionalModule` e o `ExampleModule`.
 3. Em `src/migrations/index.ts`, tire `CreateItems1798679000000`.
-4. Em `.github/workflows/ci.yml`, no passo "Docker image", troque a espera em `/items` por `/` e tire as linhas que criam um item e conferem `ItemResponseDto`.
-
-## Docker
-
-```bash
-docker compose up --build
-```
-
-Sobe a aplicação em `http://localhost:3000`, com SQLite num volume. A imagem roda com `NODE_ENV=production`: `/docs` e `/items` respondem 404. Use `npm run start:dev` para vê-los.

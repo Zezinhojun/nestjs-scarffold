@@ -12,8 +12,6 @@ WORKDIR /app
 COPY package*.json .npmrc ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=build /app/dist ./dist
-# Onde fica o SQLite; o usuário sem privilégio precisa escrever aqui.
-RUN mkdir data && chown node:node data
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main"]

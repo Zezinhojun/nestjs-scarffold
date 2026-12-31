@@ -4,17 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Objetivo
 
-Scaffold base para todos os projetos NestJS do autor. Deve se manter atualizado e pronto para produção.
+Chat em tempo real por salas, com login pela `api-de-login`. Desenho em `docs/superpowers/specs/`.
 
 ## Regras
 
-- Nada específico de um domínio de negócio.
+- Token nunca em URL nem em log.
+- `domain/` e `application/` não importam WebSocket, ORM nem Redis.
+- Toda mensagem passa pelo banco e depois pelo `Broadcast`: nunca entregue direto aos sockets da instância.
 - Dependência nova só com justificativa.
-- Toda funcionalidade base precisa de teste.
-- O README acompanha as mudanças.
-- Swagger é o padrão de documentação da API.
-- SQLite é o banco padrão. Outra tecnologia só entra quando o projeto pedir: leia o guia em `docs/tecnologias/` antes, instale só o que foi pedido e escreva os testes.
-- Persistência sempre atrás de uma porta. `domain/` e `application/` não importam ORM.
+- O README acompanha as mudanças no protocolo.
+- Os e2e usam PostgreSQL e Redis: `docker compose --profile test up -d --wait postgres-test redis-test`.
 
 ## Comandos
 
@@ -39,6 +38,8 @@ npm run test:e2e -- -t "404"            # um teste e2e
 
 NestJS 12 sobre Express, em **ESM**: imports relativos terminam em `.js`.
 
+`src/modules/chat/`: o `ChatService` (`application/`) concentra regras e protocolo e fala com um `ChatClient`; `ws/chat.gateway.ts` só liga o socket a ele. Portas em `domain/`; os adapters em memória ficam em `test/support/in-memory-chat.ts` e passam pelos mesmos contratos dos reais.
+
 O `CoreModule` (`src/core/`), importado pelo `AppModule`, concentra o que vale para toda requisição:
 
 - Middleware de log: `X-Request-Id` e um registro por requisição, sem corpo, headers ou query string.
@@ -56,7 +57,8 @@ O `DatabaseModule` (`src/core/database/`) conecta o TypeORM. `Repository<T>` é 
 - Em entidade de domínio, campo que pode ficar vazio é `campo: T | null`, não `campo?: T`: o TypeORM ignora `undefined` ao gravar e os adapters passariam a divergir.
 - DTOs ficam em arquivos `*.dto.ts`. O plugin do Swagger (`nest-cli.json`) só documenta os campos deles, e só no `nest build`/`nest start`; o Vitest não roda o plugin.
 - O `.env` é carregado pelo `ConfigModule` e validado em `src/core/config/env.ts`: variável nova entra lá e no `.env.example`.
-- O e2e usa SQLite em memória (`vitest.config.e2e.ts`).
+- O e2e usa os serviços de teste (`test/support/test-env.ts`) e roda um arquivo por vez.
+- Todo teste que monta o `AppModule` precisa de `app.useWebSocketAdapter(new WsAdapter(app))`; sem ele o Nest encerra o processo.
 - O Vitest não roda o plugin do Swagger: confira campos de DTO no `/docs-json` da aplicação compilada.
 - Com `transform: true`, `@Param('id') id: number` recebe `NaN` para texto inválido. Use `ParseIntPipe`.
 - DTO dentro de DTO só é validado com `@ValidateNested()` e `@Type()`.
