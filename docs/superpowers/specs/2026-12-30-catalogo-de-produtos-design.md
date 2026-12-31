@@ -64,6 +64,8 @@ Textos obrigatórios só com espaços são recusados. `name` e `category` perdem
 - Índice `{ category, _id }`, criado ao subir.
 - Banco fora do ar durante o uso: 503, sem fila de espera.
 
+**Exposição:** o módulo de produtos é carregado sempre, inclusive com `NODE_ENV=production`, sem `ConditionalModule`. O Compose publica a aplicação só em `127.0.0.1`. A proteção vale só para o Docker: `npm run start:dev` e `start:prod` continuam acessíveis pela rede local, e o README diz isso.
+
 **Docker e testes:** o Compose ganha o MongoDB, publicado só em `127.0.0.1`, e um segundo para testes, em memória. Unitários usam o adapter em memória; e2e e contrato usam o MongoDB real, na máquina e na CI.
 
 **Documentos:** guia `docs/tecnologias/mongodb.md`, para voltar ao scaffold; README e `CLAUDE.md` do projeto. O módulo de exemplo é apagado.
