@@ -2,38 +2,79 @@ services:
   app:
     build: .
     ports:
-      - '${PORT:-3000}:3000'
+      # Só nesta máquina: senha e token não devem passar pela rede sem TLS.
+      - '127.0.0.1:${PORT:-3000}:3000'
     environment:
-      DB_TYPE: ${DB_TYPE:-sqlite}
-      DB_SQLITE_PATH: /app/data/app.sqlite
-      POSTGRES_HOST: ${POSTGRES_HOST:-}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      POSTGRES_USER: ${POSTGRES_USER:-}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_DB: ${POSTGRES_DB:-}
-      POSTGRES_SSL: ${POSTGRES_SSL:-false}
-    volumes:
-      - app-data:/app/data
+      DB_TYPE: postgres
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-api}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-api}
+      POSTGRES_DB: ${POSTGRES_DB:-api}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy
-        required: false
+      redis:
+        condition: service_healthy
 
-  # Só sobe com --profile postgres. Ver docs/tecnologias/postgresql.md.
   postgres:
     image: postgres:18
-    profiles: [postgres]
+    ports:
+      - '127.0.0.1:5432:5432'
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_DB: ${POSTGRES_DB:-}
+      POSTGRES_USER: ${POSTGRES_USER:-api}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-api}
+      POSTGRES_DB: ${POSTGRES_DB:-api}
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
-      interval: 5s
-      retries: 10
+      interval: 3s
+      retries: 20
     volumes:
       - pg-data:/var/lib/postgresql
 
+  redis:
+    image: redis:8
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 20
+    volumes:
+      - redis-data:/data
+
+  # Só para os testes: sobem com --profile test e não guardam nada.
+  postgres-test:
+    image: postgres:18
+    profiles: [test]
+    ports:
+      - '127.0.0.1:5433:5432'
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: test
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U test -d test']
+      interval: 3s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql
+
+  redis-test:
+    image: redis:8
+    profiles: [test]
+    ports:
+      - '127.0.0.1:6380:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 20
+    tmpfs:
+      - /data
+
 volumes:
-  app-data:
   pg-data:
+  redis-data:
