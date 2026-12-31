@@ -5,7 +5,8 @@ services:
       # Só nesta máquina: a API não tem autenticação.
       - '127.0.0.1:${PORT:-3000}:3000'
     environment:
-      NODE_ENV: ${NODE_ENV:-production}
+      # Não é NODE_ENV: o .env de desenvolvimento não deve mudar a imagem.
+      NODE_ENV: ${APP_NODE_ENV:-production}
       MONGODB_URI: mongodb://${MONGO_USER:-catalogo}:${MONGO_PASSWORD:-catalogo}@mongo:27017/catalogo?authSource=admin
     depends_on:
       mongo:

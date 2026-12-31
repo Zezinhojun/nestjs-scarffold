@@ -2,9 +2,8 @@
 
 | Tecnologia | Situação |
 |---|---|
-| SQLite (TypeORM) | **Ativa**: é o padrão, com código e testes |
-| [PostgreSQL](postgresql.md) | Documentada: configuração pronta, driver não instalado, sem testes |
-| MongoDB, Redis, WebSocket, microsserviços | Ainda sem guia |
+| [MongoDB (Mongoose)](mongodb.md) | **Ativa** neste projeto, com código e testes |
+| Redis, WebSocket, microsserviços | Ainda sem guia |
 
 "Ativa" tem código e testes no scaffold. "Documentada" é implementada e testada pelo projeto que a escolher.
 
