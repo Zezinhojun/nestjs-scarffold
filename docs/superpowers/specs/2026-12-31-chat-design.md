@@ -64,7 +64,9 @@ Um WebSocket em `/ws`. Cada mensagem é `{"event": "...", "data": {...}}`.
 - **Sala:** 1 a 30 caracteres, mesma regra de letras, mais `-`. Passa a existir quando alguém entra; todo usuário logado pode entrar em qualquer uma. Uma conexão fica em até 10 salas.
 - **Mensagem:** 1 a 1000 caracteres depois de aparar os espaços. Só envia quem está na sala.
 - A mensagem é gravada no PostgreSQL e depois repassada pelo Redis; toda instância, inclusive a de origem, entrega aos seus conectados. Quem caiu recupera pelo histórico ao voltar.
-- Redis ou PostgreSQL fora: o envio responde `error`; nada é dado como enviado.
+- Redis ou PostgreSQL fora: o envio responde `error`.
+- Se a gravação der certo e o repasse falhar, o envio responde `error`, mas a mensagem fica no histórico; reenviar duplica.
+- Instância que perde a assinatura no Redis fecha todas as suas conexões com 1013, e não aceita novas até voltar. Os clientes reconectam e recebem o histórico.
 
 ### Limites
 
@@ -92,6 +94,7 @@ E2E com duas instâncias da aplicação no mesmo teste, PostgreSQL e Redis reais
 - Salas públicas, criadas ao entrar.
 - O apelido fica guardado no chat, ligado ao id do usuário.
 - O `Dockerfile` continua, mas a aplicação não entra no Compose.
+- Falha do Redis: fechar as conexões em vez de perder mensagens em silêncio, e aceitar a duplicata no reenvio.
 
 ## Fica para quem implementa
 
