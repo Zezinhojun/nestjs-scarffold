@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 
 import { AppModule } from './../src/app.module.js';
+import { setupSwagger } from './../src/core/swagger.js';
 import { ItemRepository } from './../src/modules/example/domain/item.repository.js';
 
 const absent = '00000000-0000-4000-8000-000000000000';
@@ -65,6 +66,21 @@ describe('Items (e2e)', () => {
     expect(res.body).toHaveLength(20);
     const rest = await http().get('/items?offset=20').expect(200);
     expect(rest.body).toHaveLength(1);
+  });
+
+  it('marca a paginação como opcional no Swagger', async () => {
+    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const documented = moduleFixture.createNestApplication<INestApplication<App>>();
+    setupSwagger(documented);
+    await documented.init();
+
+    const res = await request(documented.getHttpServer()).get('/docs-json').expect(200);
+    const { paths } = res.body as { paths: Record<string, { get: { parameters: unknown } }> };
+    expect(paths['/items']?.get.parameters).toEqual([
+      expect.objectContaining({ name: 'limit', required: false }),
+      expect.objectContaining({ name: 'offset', required: false }),
+    ]);
+    await documented.close();
   });
 
   it('usa o adapter que o teste colocar na porta', async () => {

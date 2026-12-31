@@ -31,18 +31,6 @@ describe('Swagger (e2e)', () => {
     expect(res.body).toHaveProperty(['paths', '/']);
   });
 
-  it('marca a paginação como opcional', async () => {
-    await start('development');
-
-    const res = await request(app.getHttpServer()).get('/docs-json').expect(200);
-    const { parameters } = (res.body as { paths: Record<string, { get: { parameters: unknown } }> })
-      .paths['/items'].get;
-    expect(parameters).toEqual([
-      expect.objectContaining({ name: 'limit', required: false }),
-      expect.objectContaining({ name: 'offset', required: false }),
-    ]);
-  });
-
   it.each(['/docs', '/docs-json', '/docs-yaml'])('não expõe %s em produção', async (url) => {
     await start('production');
 
