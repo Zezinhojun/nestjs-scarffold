@@ -24,7 +24,7 @@ Tudo fica em `src/core/`. O projeto usa ESM: imports relativos terminam em `.js`
 
 ### Documentação da API
 
-Swagger em `http://localhost:3000/docs` (JSON em `/docs-json`). Fica desligado com `NODE_ENV=production`, então **defina essa variável no ambiente de produção**.
+Swagger em `http://localhost:3000/docs` (JSON em `/docs-json`). Fica desligado com `NODE_ENV=production`, que o `npm run start:prod` já define quando a variável não existe. Se iniciar de outra forma, defina-a.
 
 ### Log por requisição
 
