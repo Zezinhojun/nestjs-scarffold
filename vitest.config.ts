@@ -5,5 +5,6 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['src/**/*.spec.ts'],
+    coverage: { include: ['src/**/*.ts'], exclude: ['src/**/*.spec.ts'] },
   },
 });
