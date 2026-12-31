@@ -6,7 +6,7 @@ import { App } from 'supertest/types.js';
 
 import { AppModule } from './../src/app.module.js';
 import { RedisConnection } from './../src/modules/auth/infrastructure/redis/redis.connection.js';
-import { startCleanApp } from './support/auth-app.js';
+import { signUp, startCleanApp } from './support/auth-app.js';
 import { testEnv } from './support/test-env.js';
 
 const user = { email: 'a@b.com', password: 'uma senha longa' };
@@ -17,7 +17,7 @@ describe('Sessão (e2e)', () => {
 
   beforeEach(async () => {
     app = await startCleanApp();
-    await http().post('/auth/register').send(user).expect(202);
+    await signUp(app, user);
   });
 
   afterEach(async () => {

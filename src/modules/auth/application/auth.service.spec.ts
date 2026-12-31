@@ -1,17 +1,28 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
+import { InMemoryMailer } from '../../../../test/support/in-memory.mailer.js';
 import { InMemoryAttemptCounter } from '../../../../test/support/in-memory-attempt.counter.js';
 import { InMemorySessionStore } from '../../../../test/support/in-memory-session.store.js';
+import { InMemoryTokenStore } from '../../../../test/support/in-memory-token.store.js';
 import { InMemoryUserRepository } from '../../../../test/support/in-memory-user.repository.js';
 import { AuthService } from './auth.service.js';
+import { EmailService } from './email.service.js';
 
 const build = () => {
   const users = new InMemoryUserRepository();
   const sessions = new InMemorySessionStore();
   const jwt = new JwtService({ secret: 'x'.repeat(32), signOptions: { expiresIn: 900 } });
-  const service = new AuthService(users, sessions, new InMemoryAttemptCounter(), jwt);
-  return { users, sessions, service };
+  const attempts = new InMemoryAttemptCounter();
+  const mailer = new InMemoryMailer();
+  const emails = new EmailService(users, new InMemoryTokenStore(), mailer, attempts);
+  const service = new AuthService(users, sessions, attempts, jwt, emails);
+  /** Cadastra e confirma. */
+  const signUp = async () => {
+    await service.register(email, password, 'ip');
+    await emails.confirm(mailer.token(email, 'confirm'), password);
+  };
+  return { users, sessions, service, emails, mailer, signUp };
 };
 
 const email = 'a@b.com';
@@ -19,8 +30,8 @@ const password = 'uma senha longa';
 
 describe('AuthService', () => {
   it('não grava a senha nem o refresh token em texto', async () => {
-    const { users, sessions, service } = build();
-    await service.register(email, password, 'ip');
+    const { users, sessions, service, signUp } = build();
+    await signUp();
 
     const { refreshToken } = await service.login(email, password, 'ip');
 
@@ -35,8 +46,8 @@ describe('AuthService', () => {
     afterEach(() => vi.useRealTimers());
 
     const start = async () => {
-      const { service } = build();
-      await service.register(email, password, 'ip');
+      const { service, signUp } = build();
+      await signUp();
       return { service, ...(await service.login(email, password, 'ip')) };
     };
 

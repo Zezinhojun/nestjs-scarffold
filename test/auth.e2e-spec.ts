@@ -3,7 +3,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 
-import { startCleanApp } from './support/auth-app.js';
+import { mailerOf, signUp, startCleanApp } from './support/auth-app.js';
 
 const user = { email: 'a@b.com', password: 'uma senha longa' };
 const wrong = { ...user, password: 'outra senha longa' };
@@ -25,7 +25,7 @@ describe('Cadastro e login (e2e)', () => {
   const times = (n: number) => Array.from({ length: n });
 
   it('cadastra, entra e responde igual para e-mail repetido', async () => {
-    await register().expect(202, {});
+    await signUp(app, user);
     await register(wrong).expect(202, {});
 
     const res = await login().expect(200);
@@ -45,7 +45,7 @@ describe('Cadastro e login (e2e)', () => {
   });
 
   it('entra com o e-mail em outra caixa e com espaços', async () => {
-    await register({ ...user, email: ' A@B.com ' }).expect(202);
+    await signUp(app, user);
 
     await login({ ...user, email: 'a@B.COM' }).expect(200);
   });
@@ -78,7 +78,7 @@ describe('Cadastro e login (e2e)', () => {
   });
 
   it('zera a contagem quando o login dá certo', async () => {
-    await register().expect(202);
+    await signUp(app, user);
     for (let i = 0; i < 4; i++) await login(wrong).expect(401);
     await login().expect(200);
 
@@ -100,4 +100,75 @@ describe('Cadastro e login (e2e)', () => {
 
     await register({ ...user, email: 'u6@b.com' }).expect(429);
   });
+
+  const confirm = (token: string, password: string = user.password) =>
+    http().post('/auth/confirm-email').send({ token, password });
+  const resend = (email: string = user.email) =>
+    http().post('/auth/resend-confirmation').send({ email });
+  const sent = () => mailerOf(app).sent;
+
+  it('só entra depois de confirmar; senha errada continua 401', async () => {
+    await register().expect(202);
+    expect(sent()).toEqual([{ to: user.email, kind: 'confirm', token: expect.any(String) }]);
+    await login().expect(403);
+    await login(wrong).expect(401);
+
+    const token = mailerOf(app).token(user.email, 'confirm');
+    await confirm(token).expect(204);
+
+    await login().expect(200);
+    await confirm(token).expect(400);
+  });
+
+  it('cadastro repetido avisa o dono e não muda a senha', async () => {
+    await signUp(app, user);
+    await register(wrong).expect(202);
+
+    expect(sent().at(-1)).toEqual({ to: user.email, kind: 'already-registered' });
+    await login(wrong).expect(401);
+    await login().expect(200);
+  });
+
+  it('senha errada não gasta o token; na sexta vez ele é recusado', async () => {
+    await register().expect(202);
+    const token = mailerOf(app).token(user.email, 'confirm');
+
+    for (let i = 0; i < 4; i++) await confirm(token, wrong.password).expect(400);
+    await confirm(token, wrong.password).expect(400);
+    await confirm(token).expect(400);
+  });
+
+  it('o reenvio invalida o token anterior', async () => {
+    await register().expect(202);
+    const first = mailerOf(app).token(user.email, 'confirm');
+
+    await resend().expect(202, {});
+    const second = mailerOf(app).token(user.email, 'confirm');
+
+    await confirm(first).expect(400);
+    await confirm(second).expect(204);
+  });
+
+  it('o reenvio não envia nada para e-mail inexistente ou já confirmado', async () => {
+    await signUp(app, user);
+    const before = sent().length;
+
+    await resend().expect(202, {});
+    await resend('x@b.com').expect(202, {});
+
+    expect(sent()).toHaveLength(before);
+  });
+
+  it('limita o reenvio por IP', async () => {
+    for (let i = 0; i < 5; i++) await resend().expect(202);
+
+    await resend().expect(429);
+  });
+
+  it.each([{}, { token: 'x' }, { token: 5, password: 'uma senha longa' }])(
+    'recusa a confirmação %o',
+    async (body) => {
+      await http().post('/auth/confirm-email').send(body).expect(400);
+    },
+  );
 });

@@ -16,6 +16,25 @@ export class RegisterDto {
   password!: string;
 }
 
+export class EmailDto {
+  @Transform(normalize)
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
+}
+
+export class ConfirmEmailDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  token!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
+  password!: string;
+}
+
 export class LoginDto {
   @Transform(normalize)
   @IsEmail()

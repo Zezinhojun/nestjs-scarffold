@@ -5,13 +5,19 @@ import { App } from 'supertest/types.js';
 
 import { AppModule } from './../src/app.module.js';
 import { setupSwagger } from './../src/core/swagger.js';
+import { Mailer } from './../src/modules/auth/domain/mailer.js';
+import { InMemoryMailer } from './support/in-memory.mailer.js';
 
 describe('Swagger (e2e)', () => {
   let app: INestApplication<App>;
 
   const start = async (nodeEnv: string) => {
     vi.stubEnv('NODE_ENV', nodeEnv);
-    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    // O mailer de desenvolvimento não sobe em produção.
+    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(Mailer)
+      .useClass(InMemoryMailer)
+      .compile();
     app = moduleFixture.createNestApplication();
     setupSwagger(app);
     await app.init();

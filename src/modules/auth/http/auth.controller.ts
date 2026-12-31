@@ -2,18 +2,41 @@ import { Body, Controller, HttpCode, Ip, Post, Req, UseGuards } from '@nestjs/co
 import { ApiBearerAuth } from '@nestjs/swagger';
 
 import { AuthService } from '../application/auth.service.js';
-import { LoginDto, RefreshDto, RegisterDto, TokensResponseDto } from './auth.dto.js';
+import { EmailService } from '../application/email.service.js';
+import {
+  ConfirmEmailDto,
+  EmailDto,
+  LoginDto,
+  RefreshDto,
+  RegisterDto,
+  TokensResponseDto,
+} from './auth.dto.js';
 import type { AuthenticatedRequest } from './auth.guard.js';
 import { AuthGuard } from './auth.guard.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly emails: EmailService,
+  ) {}
 
   @Post('register')
   @HttpCode(202)
   register(@Body() { email, password }: RegisterDto, @Ip() ip: string): Promise<void> {
     return this.auth.register(email, password, ip);
+  }
+
+  @Post('confirm-email')
+  @HttpCode(204)
+  confirmEmail(@Body() { token, password }: ConfirmEmailDto): Promise<void> {
+    return this.emails.confirm(token, password);
+  }
+
+  @Post('resend-confirmation')
+  @HttpCode(202)
+  resendConfirmation(@Body() { email }: EmailDto, @Ip() ip: string): Promise<void> {
+    return this.emails.resendConfirmation(email, ip);
   }
 
   @Post('login')

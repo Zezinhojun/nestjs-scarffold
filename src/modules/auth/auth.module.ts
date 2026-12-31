@@ -4,16 +4,21 @@ import { JwtService } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { accessTtlSeconds, AuthService } from './application/auth.service.js';
+import { EmailService } from './application/email.service.js';
 import { AttemptCounter } from './domain/attempt.counter.js';
+import { Mailer } from './domain/mailer.js';
 import { SessionStore } from './domain/session.store.js';
+import { TokenStore } from './domain/token.store.js';
 import { UserRepository } from './domain/user.repository.js';
 import { AuthController } from './http/auth.controller.js';
 import { AuthGuard } from './http/auth.guard.js';
 import { MeController } from './http/me.controller.js';
 import { AuthConfig, validateAuthConfig } from './infrastructure/auth.config.js';
+import { DevMailer } from './infrastructure/dev.mailer.js';
 import { RedisConnection } from './infrastructure/redis/redis.connection.js';
 import { RedisAttemptCounter } from './infrastructure/redis/redis-attempt.counter.js';
 import { RedisSessionStore } from './infrastructure/redis/redis-session.store.js';
+import { RedisTokenStore } from './infrastructure/redis/redis-token.store.js';
 import { TypeOrmUserRepository } from './infrastructure/typeorm/typeorm-user.repository.js';
 import { UserModel } from './infrastructure/typeorm/user.model.js';
 
@@ -49,7 +54,10 @@ import { UserModel } from './infrastructure/typeorm/user.model.js';
     { provide: UserRepository, useClass: TypeOrmUserRepository },
     { provide: SessionStore, useClass: RedisSessionStore },
     { provide: AttemptCounter, useClass: RedisAttemptCounter },
+    { provide: TokenStore, useClass: RedisTokenStore },
+    { provide: Mailer, useClass: DevMailer },
     AuthService,
+    EmailService,
     AuthGuard,
   ],
 })
