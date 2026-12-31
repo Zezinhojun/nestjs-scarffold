@@ -78,7 +78,15 @@ SQLite por padrão, em `data/app.sqlite`, criado ao subir. Outras tecnologias: [
 
 ## Ports e adapters
 
-`src/modules/example/` é o modelo de módulo ([diagrama](docs/diagramas/ports-adapters.html), abra no navegador):
+`src/modules/example/` é o modelo de módulo:
+
+```
+HTTP → ItemsController → ItemsService → ItemRepository (porta)
+                                              ▲
+                        TypeOrmItemRepository ┤  adapter padrão → SQLite
+                           InMemoryRepository ┘  adapter de teste
+```
+
 
 | Pasta | Contém | Pode importar ORM? |
 |---|---|---|
