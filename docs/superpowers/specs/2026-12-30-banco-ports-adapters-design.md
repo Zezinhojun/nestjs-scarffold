@@ -67,3 +67,9 @@ Módulo `teste`, `@dataui/crud`, `@dataui/crud-typeorm`, Redis e as senhas padr�
 ## Fica a cargo de quem implementa
 
 Nomes internos, forma do mapeamento, limites de paginação.
+
+## Entrega e skills
+
+- O autor pediu para praticar as skills instaladas: `writing-plans`, `executing-plans` com TDD, `ponytail-review` a cada mudança de código, `security-audit` sobre a mudança (banco, senhas, Docker) e `archify` para um diagrama das portas e adapters.
+- Proposta: tudo entra no PR #6, começando pelo merge da `develop`; título e descrição do PR são reescritos.
+- Proposta: `findAll` devolve só a lista, sem total.
