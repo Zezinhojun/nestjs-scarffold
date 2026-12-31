@@ -1,23 +1,28 @@
 # lista-de-tarefas
 
-Base para novos projetos NestJS 12 (ESM): log por requisição, erros padronizados, validação de entrada, Swagger e banco de dados com ports e adapters.
+API de tarefas com prazo, status e filtro por status, em NestJS 12 (ESM) e SQLite.
 
-## Começar um projeto
+**Não há autenticação:** `/tasks` fica aberto também em produção. Não exponha este projeto.
+
+## Começar
 
 Precisa de Node 24.15 ou mais novo (`nvm use`), npm e um shell POSIX. Docker é opcional.
 
 ```bash
-git clone git@github.com:Zezinhojun/nestjs-scarffold.git meu-projeto
-cd meu-projeto
-rm -rf .git && git init   # histórico novo; os hooks de commit precisam do git
 npm ci
 ```
 
-Depois:
+## Rotas
 
-1. Troque o nome em `package.json` (`npm pkg set name=meu-projeto && npm install --package-lock-only`) e o título deste README.
-2. Escreva os seus módulos a partir do [exemplo](#módulos-e-adapters).
-3. [Apague o exemplo](#apagar-o-exemplo).
+| Rota | Corpo ou consulta |
+|---|---|
+| `POST /tasks` | `title`, `dueDate?` (`AAAA-MM-DD`); a tarefa nasce `pendente` |
+| `GET /tasks` | `status?`, `limit?` (padrão 20, máximo 100), `offset?` |
+| `GET /tasks/:id` | |
+| `PUT /tasks/:id` | `title`, `status`, `dueDate?`; sem `dueDate` o prazo é removido |
+| `DELETE /tasks/:id` | |
+
+Status: `pendente`, `em_andamento` e `concluida`.
 
 ## Rodar
 
@@ -31,7 +36,7 @@ Funciona sem `.env`. Para mudar algo, copie `.env.example` para `.env`.
 | Variável | Valor |
 |---|---|
 | `PORT` | padrão 3000 |
-| `NODE_ENV` | `production` desliga o Swagger e o exemplo, e liga o log em JSON |
+| `NODE_ENV` | `production` desliga o Swagger e liga o log em JSON |
 | `DB_TYPE` | `sqlite` (padrão) ou `postgres` |
 | `DB_SQLITE_PATH` | padrão `data/app.sqlite` |
 | `POSTGRES_*` | só com `postgres`: veja o [guia](docs/tecnologias/postgresql.md) |
@@ -89,9 +94,9 @@ class CreateUserDto {
 
 Dois cuidados: um parâmetro numérico inválido vira `NaN` (use `ParseIntPipe`), e um DTO dentro de outro só é validado com `@ValidateNested()` e `@Type()`.
 
-## O que não vem pronto
+## O que falta
 
-Acrescente conforme o projeto, antes de expor a aplicação:
+Acrescente antes de expor a aplicação:
 
 - autenticação e autorização;
 - limite de requisições;
@@ -105,12 +110,12 @@ SQLite por padrão, criado ao subir. Outras tecnologias: [`docs/tecnologias/`](d
 
 ## Módulos e adapters
 
-`src/modules/example/` é o modelo de módulo, com ports e adapters:
+`src/modules/tasks/` usa ports e adapters:
 
 ```
-HTTP → ItemsController → ItemsService → ItemRepository (porta)
+HTTP → TasksController → TasksService → TaskRepository (porta)
                                               ▲
-                        TypeOrmItemRepository ┤  adapter padrão → SQLite
+                        TypeOrmTaskRepository ┤  adapter → SQLite
                            InMemoryRepository ┘  adapter de teste
 ```
 
@@ -121,24 +126,7 @@ HTTP → ItemsController → ItemsService → ItemRepository (porta)
 | `infrastructure/typeorm/` | modelo, mapeamento e adapter | sim |
 | `http/` | controller e DTOs | não |
 
-**Criar um módulo:** copie a pasta `example`, renomeie, crie a migration e coloque o módulo direto nos `imports` do `AppModule`. Não use o `ConditionalModule`: ele serve só para manter o exemplo fora de produção.
-
-**Trocar de adapter:** escreva outra classe que cumpra a porta e mude uma linha do módulo:
-
-```ts
-{ provide: ItemRepository, useClass: TypeOrmItemRepository }
-```
-
-Outro ORM precisa de uma base própria (como `src/core/database/typeorm.repository.ts`), dos modelos e da troca do `DatabaseModule` e das migrations. O serviço e o controller não mudam. Rode o contrato de `test/support/repository-contract.ts` contra o adapter novo.
-
-### Apagar o exemplo
-
-O exemplo não tem autenticação, por isso não é carregado em produção.
-
-1. Apague `src/modules/example/`, `src/migrations/1798679000000-create-items.ts`, `test/items.e2e-spec.ts` e `test/example-module.e2e-spec.ts`.
-2. Em `src/app.module.ts`, tire o `ConditionalModule` e o `ExampleModule`.
-3. Em `src/migrations/index.ts`, tire `CreateItems1798679000000`.
-4. Em `.github/workflows/ci.yml`, no passo "Docker image", troque a espera em `/items` por `/` e tire as linhas que criam um item e conferem `ItemResponseDto`.
+A porta filtra por igualdade (`findAll({ limit, offset, where })`). Um adapter novo precisa passar no contrato de `test/support/repository-contract.ts`.
 
 ## Docker
 
@@ -146,4 +134,4 @@ O exemplo não tem autenticação, por isso não é carregado em produção.
 docker compose up --build
 ```
 
-Sobe a aplicação em `http://localhost:3000`, com SQLite num volume. A imagem roda com `NODE_ENV=production`: `/docs` e `/items` respondem 404. Use `npm run start:dev` para vê-los.
+Sobe a aplicação em `http://localhost:3000`, com SQLite num volume. A imagem roda com `NODE_ENV=production`: `/docs` responde 404. Use `npm run start:dev` para vê-lo.

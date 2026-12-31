@@ -40,4 +40,4 @@ Os testes do scaffold usam SQLite em memória. Para o PostgreSQL, o projeto prec
 
 ## Migrations
 
-Uma migration escrita com a API `Table` (como a do exemplo) vale nos dois bancos. SQL escrito à mão pode valer em um só.
+Uma migration escrita com a API `Table` (como as de `src/migrations/`) vale nos dois bancos. SQL escrito à mão pode valer em um só.

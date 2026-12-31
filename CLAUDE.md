@@ -4,16 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Objetivo
 
-Scaffold base para todos os projetos NestJS do autor. Deve se manter atualizado e pronto para produção.
+API de lista de tarefas (prazo, status, filtro por status), criada a partir do nestjs-scaffold.
 
 ## Regras
 
-- Nada específico de um domínio de negócio.
 - Dependência nova só com justificativa.
-- Toda funcionalidade base precisa de teste.
+- Toda funcionalidade precisa de teste.
 - O README acompanha as mudanças.
 - Swagger é o padrão de documentação da API.
-- SQLite é o banco padrão. Outra tecnologia só entra quando o projeto pedir: leia o guia em `docs/tecnologias/` antes, instale só o que foi pedido e escreva os testes.
+- SQLite é o banco. Outra tecnologia só entra quando o projeto pedir: leia o guia em `docs/tecnologias/` antes.
 - Persistência sempre atrás de uma porta. `domain/` e `application/` não importam ORM.
 
 ## Comandos
@@ -49,7 +48,7 @@ Como fica num módulo, o e2e testa a mesma configuração da aplicação. O que 
 
 O `DatabaseModule` (`src/core/database/`) conecta o TypeORM. `Repository<T>` é a porta genérica e `TypeOrmRepository` a base do adapter. Migrations ficam em `src/migrations/` e entram na lista do `index.ts`.
 
-`src/modules/example/` é o modelo de módulo (`domain`, `application`, `infrastructure`, `http`); o adapter é escolhido no `useClass` do módulo. `AppController` e `example` são exemplos; o `example` não tem autenticação e não é carregado em produção.
+`src/modules/tasks/` é o modelo de módulo (`domain`, `application`, `infrastructure`, `http`); o adapter é escolhido no `useClass` do módulo. Não há autenticação.
 
 ## Cuidados
 
