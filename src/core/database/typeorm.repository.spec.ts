@@ -6,7 +6,7 @@ import { TypeOrmRepository } from './typeorm.repository.js';
 
 const ThingSchema = new EntitySchema<Thing>({
   name: 'thing',
-  columns: { id: { type: 'varchar', primary: true }, name: { type: 'varchar' } },
+  columns: { id: { type: 'varchar', primary: true }, name: { type: 'varchar', nullable: true } },
 });
 
 let dataSource: DataSource | undefined;

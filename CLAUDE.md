@@ -53,6 +53,7 @@ O `DatabaseModule` (`src/core/database/`) conecta o TypeORM. `Repository<T>` é 
 
 ## Cuidados
 
+- Em entidade de domínio, campo que pode ficar vazio é `campo: T | null`, não `campo?: T`: o TypeORM ignora `undefined` ao gravar e os adapters passariam a divergir.
 - DTOs ficam em arquivos `*.dto.ts`. O plugin do Swagger (`nest-cli.json`) só documenta os campos deles, e só no `nest build`/`nest start`; o Vitest não roda o plugin.
 - O `.env` é carregado pelo `ConfigModule` e validado em `src/core/config/env.ts`: variável nova entra lá e no `.env.example`.
 - O e2e usa SQLite em memória (`vitest.config.e2e.ts`).

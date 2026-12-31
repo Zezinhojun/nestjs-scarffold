@@ -1,6 +1,6 @@
 import { Repository } from '../../src/core/database/repository.js';
 
-export type Thing = { id: string; name: string };
+export type Thing = { id: string; name: string | null };
 
 /** O que todo adapter de repositório precisa cumprir. */
 export function repositoryContract(name: string, create: () => Promise<Repository<Thing>>): void {
@@ -45,6 +45,13 @@ export function repositoryContract(name: string, create: () => Promise<Repositor
       await expect(repository.update({ id: 'a', name: 'dois' })).resolves.toBe(true);
       await expect(repository.update({ id: 'a', name: 'dois' })).resolves.toBe(true);
       await expect(repository.findById('a')).resolves.toEqual({ id: 'a', name: 'dois' });
+    });
+
+    it('esvazia um campo com null', async () => {
+      await repository.save({ id: 'a', name: 'um' });
+      await repository.update({ id: 'a', name: null });
+
+      await expect(repository.findById('a')).resolves.toEqual({ id: 'a', name: null });
     });
 
     it('não cria ao atualizar um id ausente', async () => {

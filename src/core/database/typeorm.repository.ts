@@ -7,6 +7,10 @@ import {
 
 import { Page, Repository } from './repository.js';
 
+/**
+ * Campo vazio vai como `null`, nunca `undefined`: o TypeORM ignora `undefined`
+ * e manteria o valor antigo, diferente do adapter em memória.
+ */
 export interface Mapper<T, M> {
   toDomain(model: M): T;
   toModel(entity: T): M;
@@ -37,8 +41,6 @@ export class TypeOrmRepository<
   }
 
   async findAll({ limit, offset }: Page): Promise<T[]> {
-    // No TypeORM, `take: 0` devolve a tabela inteira.
-
     const order = { id: 'ASC' } as FindOptionsOrder<M>;
     const models = await this.orm.find({ order, take: limit, skip: offset });
     return models.map((model) => this.mapper.toDomain(model));

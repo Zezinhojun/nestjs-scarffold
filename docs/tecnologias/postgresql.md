@@ -29,8 +29,8 @@ A configuração já existe no código. **Ela nunca foi executada contra um serv
 Preencha `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_DB` no `.env`, faça o passo 1 e rode:
 
 ```bash
-DB_TYPE=postgres POSTGRES_HOST=postgres docker compose --profile postgres up -d postgres
-DB_TYPE=postgres POSTGRES_HOST=postgres docker compose run --build --rm app node node_modules/typeorm/cli.js -d dist/core/database/data-source.js migration:run
+DB_TYPE=postgres POSTGRES_HOST=postgres docker compose --profile postgres up -d --wait postgres
+DB_TYPE=postgres POSTGRES_HOST=postgres docker compose --profile postgres run --build --rm app node node_modules/typeorm/cli.js -d dist/core/database/data-source.js migration:run
 DB_TYPE=postgres POSTGRES_HOST=postgres docker compose --profile postgres up --build
 ```
 
