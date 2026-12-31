@@ -15,7 +15,7 @@ const build = () => {
   const jwt = new JwtService({ secret: 'x'.repeat(32), signOptions: { expiresIn: 900 } });
   const attempts = new InMemoryAttemptCounter();
   const mailer = new InMemoryMailer();
-  const emails = new EmailService(users, new InMemoryTokenStore(), mailer, attempts);
+  const emails = new EmailService(users, sessions, new InMemoryTokenStore(), mailer, attempts);
   const service = new AuthService(users, sessions, attempts, jwt, emails);
   /** Cadastra e confirma. */
   const signUp = async () => {
@@ -37,6 +37,21 @@ describe('AuthService', () => {
 
     expect((await users.findByEmail(email))?.passwordHash).not.toContain(password);
     expect([...sessions.rows.values()].map((row) => row.hash)).not.toContain(refreshToken);
+  });
+
+  it('um reset no meio do login não deixa sessão com a senha antiga', async () => {
+    const { users, sessions, service, signUp } = build();
+    await signUp();
+    const create = sessions.create.bind(sessions);
+    // O reset acontece entre a conferência da senha e a criação da sessão.
+    vi.spyOn(sessions, 'create').mockImplementationOnce(async (session, hash, ttl) => {
+      await users.setPassword(session.userId, 'outro hash');
+      await sessions.deleteByUser(session.userId);
+      await create(session, hash, ttl);
+    });
+
+    await expect(service.login(email, password, 'ip')).rejects.toThrow(UnauthorizedException);
+    expect(sessions.rows.size).toBe(0);
   });
 
   describe('prazo da sessão', () => {

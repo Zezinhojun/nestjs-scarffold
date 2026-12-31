@@ -2,14 +2,16 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { AttemptCounter } from '../domain/attempt.counter.js';
 import { Mailer } from '../domain/mailer.js';
+import { SessionStore } from '../domain/session.store.js';
 import { TokenStore } from '../domain/token.store.js';
 import { User } from '../domain/user.js';
 import { UserRepository } from '../domain/user.repository.js';
 import { limit } from './limit.js';
-import { verifyPassword } from './password.js';
+import { hashPassword, verifyPassword } from './password.js';
 import { newSecret, sha256 } from './secrets.js';
 
 const confirmTtlSeconds = 24 * 60 * 60;
+const resetTtlSeconds = 30 * 60;
 const invalidToken = () => new BadRequestException('Token inválido ou expirado');
 
 /** Tudo o que depende de provar a posse do e-mail. */
@@ -17,6 +19,7 @@ const invalidToken = () => new BadRequestException('Token inválido ou expirado'
 export class EmailService {
   constructor(
     private readonly users: UserRepository,
+    private readonly sessions: SessionStore,
     private readonly tokens: TokenStore,
     private readonly mailer: Mailer,
     private readonly attempts: AttemptCounter,
@@ -51,5 +54,27 @@ export class EmailService {
     await limit(this.attempts, `resend:${ip}`);
     const user = await this.users.findByEmail(email);
     if (user && !user.emailConfirmed) await this.sendConfirmation(user);
+  }
+
+  async forgotPassword(email: string, ip: string): Promise<void> {
+    await limit(this.attempts, `forgot:${ip}`);
+    const user = await this.users.findByEmail(email);
+    if (!user) return;
+
+    const token = newSecret();
+    await this.tokens.issue('reset', user.id, sha256(token), resetTtlSeconds);
+    await this.mailer.send({ to: user.email, kind: 'reset', token });
+  }
+
+  async resetPassword(token: string, password: string): Promise<void> {
+    const hash = sha256(token);
+    // Confere antes de calcular o argon2: token inventado não custa memória.
+    if (!(await this.tokens.find('reset', hash))) throw invalidToken();
+    const passwordHash = await hashPassword(password);
+    const userId = await this.tokens.consume('reset', hash);
+    if (!userId) throw invalidToken();
+
+    await this.users.setPassword(userId, passwordHash);
+    await this.sessions.deleteByUser(userId);
   }
 }

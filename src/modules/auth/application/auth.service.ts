@@ -62,7 +62,13 @@ export class AuthService {
     await this.attempts.reset(key);
     // Só depois de conferir a senha: sem ela não se sabe o estado da conta.
     if (!user.emailConfirmed) throw new ForbiddenException('Confirme o e-mail antes de entrar');
-    return this.startSession(user.id);
+    const tokens = await this.startSession(user.id);
+    // Um reset pode ter trocado a senha enquanto ela era conferida: a sessão não vale.
+    if ((await this.users.findById(user.id))?.passwordHash !== user.passwordHash) {
+      await this.sessions.deleteByUser(user.id);
+      throw new UnauthorizedException('Credenciais inválidas');
+    }
+    return tokens;
   }
 
   /** Troca o refresh token. Reusar um antigo encerra a sessão. */

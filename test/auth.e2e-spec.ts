@@ -171,4 +171,73 @@ describe('Cadastro e login (e2e)', () => {
       await http().post('/auth/confirm-email').send(body).expect(400);
     },
   );
+
+  const forgot = (email: string = user.email) =>
+    http().post('/auth/forgot-password').send({ email });
+  const reset = (token: string, password: string = wrong.password) =>
+    http().post('/auth/reset-password').send({ token, password });
+  const resetToken = async () => {
+    await forgot().expect(202, {});
+    return mailerOf(app).token(user.email, 'reset');
+  };
+
+  it('redefine a senha e encerra as sessões', async () => {
+    await signUp(app, user);
+    const { accessToken, refreshToken } = (await login().expect(200)).body as {
+      accessToken: string;
+      refreshToken: string;
+    };
+
+    await reset(await resetToken()).expect(204);
+
+    await http().get('/me').set('authorization', `Bearer ${accessToken}`).expect(401);
+    await http().post('/auth/refresh').send({ refreshToken }).expect(401);
+    await login().expect(401);
+    await login(wrong).expect(200);
+  });
+
+  it('redefinir também confirma o e-mail', async () => {
+    await register().expect(202);
+
+    await reset(await resetToken()).expect(204);
+
+    await login(wrong).expect(200);
+  });
+
+  it('não envia nada para e-mail sem conta', async () => {
+    await forgot('x@b.com').expect(202, {});
+
+    expect(sent()).toHaveLength(0);
+  });
+
+  it('um token não serve para o outro fim', async () => {
+    await register().expect(202);
+    const confirmation = mailerOf(app).token(user.email, 'confirm');
+
+    await reset(confirmation).expect(400);
+    await confirm(await resetToken()).expect(400);
+  });
+
+  it('dois resets simultâneos com o mesmo token: um vale', async () => {
+    await signUp(app, user);
+    const token = await resetToken();
+
+    const results = await Promise.all([reset(token), reset(token)]);
+
+    expect(results.map((res) => res.status).sort()).toEqual([204, 400]);
+  });
+
+  it('senha curta não gasta o token', async () => {
+    await signUp(app, user);
+    const token = await resetToken();
+
+    await reset(token, 'curta').expect(400);
+    await reset(token).expect(204);
+  });
+
+  it('limita a recuperação por IP', async () => {
+    for (let i = 0; i < 5; i++) await forgot().expect(202);
+
+    await forgot().expect(429);
+  });
 });

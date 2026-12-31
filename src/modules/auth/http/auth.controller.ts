@@ -9,6 +9,7 @@ import {
   LoginDto,
   RefreshDto,
   RegisterDto,
+  ResetPasswordDto,
   TokensResponseDto,
 } from './auth.dto.js';
 import type { AuthenticatedRequest } from './auth.guard.js';
@@ -37,6 +38,18 @@ export class AuthController {
   @HttpCode(202)
   resendConfirmation(@Body() { email }: EmailDto, @Ip() ip: string): Promise<void> {
     return this.emails.resendConfirmation(email, ip);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(202)
+  forgotPassword(@Body() { email }: EmailDto, @Ip() ip: string): Promise<void> {
+    return this.emails.forgotPassword(email, ip);
+  }
+
+  @Post('reset-password')
+  @HttpCode(204)
+  resetPassword(@Body() { token, password }: ResetPasswordDto): Promise<void> {
+    return this.emails.resetPassword(token, password);
   }
 
   @Post('login')

@@ -35,6 +35,18 @@ export class ConfirmEmailDto {
   password!: string;
 }
 
+export class ResetPasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  token!: string;
+
+  @IsString()
+  @MinLength(12)
+  @MaxLength(128)
+  password!: string;
+}
+
 export class LoginDto {
   @Transform(normalize)
   @IsEmail()
