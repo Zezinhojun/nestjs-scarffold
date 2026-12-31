@@ -22,7 +22,7 @@ npm run start:dev                  # http://localhost:3000, Swagger em /docs
 | `DB_TYPE` | obrigatória: `postgres` |
 | `POSTGRES_*` | veja o `.env.example`; `POSTGRES_SSL=true` com banco remoto |
 | `PORT` | padrão 3000 |
-| `NODE_ENV` | `production` desliga o Swagger e liga o log em JSON |
+| `NODE_ENV` | `development`; com `production` a aplicação não sobe (veja E-mail) |
 
 ## Testar
 
@@ -39,7 +39,11 @@ Os testes apagam os dados dos serviços de teste.
 | Rota | Entrada | Resposta |
 |---|---|---|
 | `POST /auth/register` | `email`, `password` (12 a 128) | 202, também para e-mail já cadastrado |
-| `POST /auth/login` | `email`, `password` | `accessToken`, `refreshToken`, `expiresIn` |
+| `POST /auth/confirm-email` | `token`, `password` do cadastro | 204 |
+| `POST /auth/resend-confirmation` | `email` | 202 sempre |
+| `POST /auth/forgot-password` | `email` | 202 sempre |
+| `POST /auth/reset-password` | `token`, `password` | 204; encerra as sessões e confirma o e-mail |
+| `POST /auth/login` | `email`, `password` | `accessToken`, `refreshToken`, `expiresIn`; 403 se o e-mail não foi confirmado |
 | `POST /auth/refresh` | `refreshToken` | par novo; o antigo deixa de valer |
 | `POST /auth/logout` | `Authorization: Bearer` | 204 |
 | `GET /me` | `Authorization: Bearer` | `id`, `email` |
@@ -48,6 +52,12 @@ Os testes apagam os dados dos serviços de teste.
 - Reusar um refresh token antigo encerra a sessão: o cliente não pode renovar duas vezes em paralelo.
 - Cinco falhas de login por e-mail e IP, ou cinco cadastros por IP, em 15 minutos: 429. Atrás de um proxy, todos teriam o mesmo IP; isso não está configurado.
 - Sem o Redis, login e rotas protegidas respondem 503.
+
+## E-mail
+
+Não há envio real. Cada e-mail vira uma linha no log, com o token: `{"to":"…","kind":"confirm","token":"…"}`. O token de confirmação vale 24 horas e o de recuperação, 30 minutos; cada um serve uma vez, e um pedido novo invalida o anterior. Reenvio e recuperação: 5 pedidos por IP em 15 minutos.
+
+Por isso a aplicação **não sobe com `NODE_ENV=production`**.
 
 ## O que vale para toda rota
 
@@ -108,4 +118,4 @@ docker compose run --rm --build app node node_modules/typeorm/cli.js -d dist/cor
 docker compose up -d app
 ```
 
-Precisa do `JWT_SECRET` no `.env`. A aplicação sobe em `http://127.0.0.1:3000`, em modo de produção.
+Precisa do `JWT_SECRET` no `.env`. A aplicação sobe em `http://127.0.0.1:3000`, em modo de desenvolvimento.

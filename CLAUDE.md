@@ -13,7 +13,7 @@ API de cadastro e login (PostgreSQL e Redis), criada a partir do nestjs-scaffold
 - O README acompanha as mudanças.
 - Swagger é o padrão de documentação da API.
 - Persistência sempre atrás de uma porta. `domain/` e `application/` não importam ORM nem Redis.
-- Senha, token ou hash nunca vão para resposta ou log.
+- Senha, token ou hash nunca vão para resposta ou log. A única exceção é o `DevMailer`, que não sobe em produção.
 
 ## Comandos
 

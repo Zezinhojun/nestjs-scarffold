@@ -14,7 +14,7 @@ export class DevMailer implements Mailer {
   }
 
   send(mail: Mail): Promise<void> {
-    this.logger.log({ ...mail });
+    this.logger.log(JSON.stringify(mail));
     return Promise.resolve();
   }
 }

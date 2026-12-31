@@ -39,6 +39,9 @@ jobs:
           for i in $(seq 1 30); do curl -sf localhost:3000/ && break; sleep 1; done
           body='{"email":"ci@example.com","password":"uma senha de ci"}'
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d "$body" localhost:3000/auth/register)" = 202
+          code=$(docker compose logs app | grep -o '"token":"[A-Za-z0-9_-]*"' | tail -1 | cut -d'"' -f4)
+          confirm="{\"token\":\"$code\",\"password\":\"uma senha de ci\"}"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d "$confirm" localhost:3000/auth/confirm-email)" = 204
           token=$(curl -sf -H 'content-type: application/json' -d "$body" localhost:3000/auth/login | jq -r .accessToken)
           curl -sf -H "authorization: Bearer $token" localhost:3000/me | jq -e '.email == "ci@example.com"'
       - name: Docker logs
