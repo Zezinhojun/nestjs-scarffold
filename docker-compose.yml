@@ -1,39 +1,57 @@
+# Só os serviços de apoio: a aplicação roda na máquina, ao lado da API de login.
 services:
-  app:
-    build: .
-    ports:
-      - '${PORT:-3000}:3000'
-    environment:
-      DB_TYPE: ${DB_TYPE:-sqlite}
-      DB_SQLITE_PATH: /app/data/app.sqlite
-      POSTGRES_HOST: ${POSTGRES_HOST:-}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      POSTGRES_USER: ${POSTGRES_USER:-}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_DB: ${POSTGRES_DB:-}
-      POSTGRES_SSL: ${POSTGRES_SSL:-false}
-    volumes:
-      - app-data:/app/data
-    depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
-
-  # Só sobe com --profile postgres. Ver docs/tecnologias/postgresql.md.
   postgres:
     image: postgres:18
-    profiles: [postgres]
+    ports:
+      - '127.0.0.1:5434:5432'
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_DB: ${POSTGRES_DB:-}
+      POSTGRES_USER: ${POSTGRES_USER:-chat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chat}
+      POSTGRES_DB: ${POSTGRES_DB:-chat}
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
-      interval: 5s
-      retries: 10
+      interval: 3s
+      retries: 20
     volumes:
       - pg-data:/var/lib/postgresql
 
+  redis:
+    image: redis:8
+    ports:
+      - '127.0.0.1:6381:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 20
+
+  # Só para os testes: sobem com --profile test e não guardam nada.
+  postgres-test:
+    image: postgres:18
+    profiles: [test]
+    ports:
+      - '127.0.0.1:5435:5432'
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: test
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U test -d test']
+      interval: 3s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql
+
+  redis-test:
+    image: redis:8
+    profiles: [test]
+    ports:
+      - '127.0.0.1:6382:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 20
+    tmpfs:
+      - /data
+
 volumes:
-  app-data:
   pg-data:
