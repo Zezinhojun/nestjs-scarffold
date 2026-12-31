@@ -11,40 +11,54 @@ Scaffold base para todos os projetos NestJS do autor. Deve se manter atualizado 
 - Nada específico de um domínio de negócio.
 - Dependência nova só com justificativa.
 - Toda funcionalidade base precisa de teste.
-- O README acompanha as mudanças. Hoje ele ainda é o texto padrão do Nest.
+- O README acompanha as mudanças.
+- Swagger é o padrão de documentação da API.
 
 ## Comandos
 
-CI e workflow usam npm e Node 22.
+npm e Node 24.15 ou mais novo (`engine-strict` recusa versões antigas).
 
 ```bash
 npm ci
 npm run start:dev      # watch
 npm run build          # apaga dist/ e compila
-npm run check          # lint:check + format:check + testes unitários
+npm run check          # typecheck + lint:check + format:check + testes unitários
 npm run test           # unitários: src/**/*.spec.ts
-npm run test:e2e       # e2e: test/*.e2e-spec.ts
+npm run test:e2e       # e2e: test/**/*.e2e-spec.ts
 
-npm run test -- app.controller          # um arquivo
+npm run test -- request-log             # um arquivo
 npm run test -- -t "Hello World"        # um teste pelo nome
-npm run test:e2e -- -t "/ (GET)"        # um teste e2e
+npm run test:e2e -- -t "404"            # um teste e2e
 ```
 
 `npm run lint` e `npm run format` alteram arquivos; para só verificar, use `lint:check` e `format:check`.
 
 ## Arquitetura
 
-NestJS 11 sobre Express. Por enquanto há só o esqueleto: `main.ts` sobe o `AppModule` na porta `PORT` (padrão 3000), com um `AppController` e um `AppService` de exemplo.
+NestJS 12 sobre Express, em **ESM**: imports relativos terminam em `.js`.
 
-Lacunas que o código não mostra por si só:
+O `CoreModule` (`src/core/`), importado pelo `AppModule`, concentra o que vale para toda requisição:
 
-- `.env.example` lista `NODE_ENV`, `PORT`, `DATABASE_URL`, `JWT_SECRET` e `LOG_LEVEL`, mas nada carrega arquivos `.env` e só `PORT` é lida. Não há banco, autenticação nem logger configurados.
-- `@nestjs/swagger` e `swagger-ui-express` estão instalados, mas não são usados.
-- O e2e cria a aplicação a partir do `AppModule`, sem passar pelo `main.ts`. Configuração global (pipes, filtros, interceptors) feita só no `main.ts` não é testada.
+- Middleware de log: `X-Request-Id` e um registro por requisição, sem corpo, headers ou query string.
+- `ProblemDetailsFilter`: todo erro vira `application/problem+json`. `trackRequest` é chamado também pelo filtro, porque erros do parser de corpo acontecem antes do middleware.
+- `ValidationPipe` global, que recusa campos não declarados.
+
+Como fica num módulo, o e2e testa a mesma configuração da aplicação. O que é feito no `main.ts` não passa pelo e2e: por isso o Swagger está em `setupSwagger()` (`src/core/swagger.ts`), chamado pelo `main.ts` e pelo teste. Ele serve `/docs` e `/docs-json`, exceto com `NODE_ENV=production`.
+
+O `AppController` é só um exemplo.
+
+## Cuidados
+
+- `.env.example` lista variáveis que ninguém lê: nada carrega `.env`, e só `PORT` e `NODE_ENV` são usadas.
+- Com `transform: true`, `@Param('id') id: number` recebe `NaN` para texto inválido. Use `ParseIntPipe`.
+- DTO dentro de DTO só é validado com `@ValidateNested()` e `@Type()`.
+- O Vitest não confere tipos; quem confere é o `npm run typecheck`.
+- O `eslint` não é o linter. Ele só é instalado como exigência do `eslint-plugin-simple-import-sort`, que o oxlint roda via `jsPlugins` (`.oxlintrc.json`).
+- TypeScript 7 ainda não é usado.
 
 ## Convenções e verificações
 
-- Commits seguem Conventional Commits, validados pelo commitlint no hook `commit-msg`. Tipos aceitos: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `ci`, `build`.
-- O hook `pre-commit` roda lint-staged (ESLint com `--fix` e Prettier).
-- O ESLint usa regras com tipos: `any` e operações inseguras são erro fora dos testes; imports e exports são ordenados. O `tsconfig.json` mantém `noImplicitAny: false`.
-- A CI (`.github/workflows/ci.yml`) roda só em pull requests: `lint`, `test` e `build`. Ela não roda `format:check` nem `test:e2e`, e usa o `lint` com `--fix`. Rode `check` e `test:e2e` localmente antes do PR.
+- Conventional Commits, validados no hook `commit-msg`. Tipos: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `ci`, `build`.
+- O hook `pre-commit` roda lint-staged (oxlint com `--fix` e Prettier).
+- `any` e operações inseguras são erro fora dos testes.
+- A CI roda em pull requests: `check`, `test:e2e` e `build`.

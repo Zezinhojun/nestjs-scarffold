@@ -1,17 +1,17 @@
 # nestjs-scarffold
 
-Base para novos projetos NestJS 11: log por requisição, erros padronizados e validação de entrada.
+Base para novos projetos NestJS 12 (ESM): log por requisição, erros padronizados, validação de entrada e Swagger.
 
 ## Requisitos
 
-Node 22 e npm.
+Node 24.15 ou mais novo e npm.
 
 ## Comandos
 
 ```bash
 npm ci
 npm run start:dev   # desenvolvimento
-npm run check       # lint, formatação e testes unitários
+npm run check       # tipos, lint, formatação e testes unitários
 npm run test:e2e
 npm run build && npm run start:prod
 ```
@@ -20,7 +20,11 @@ A porta vem de `PORT` (padrão 3000). O arquivo `.env` ainda não é carregado.
 
 ## O que já vem pronto
 
-Tudo fica no `CoreModule` (`src/core/`).
+Tudo fica em `src/core/`. O projeto usa ESM: imports relativos terminam em `.js`.
+
+### Documentação da API
+
+Swagger em `http://localhost:3000/docs` (JSON em `/docs-json`). Fica desligado com `NODE_ENV=production`, então **defina essa variável no ambiente de produção**.
 
 ### Log por requisição
 
@@ -58,3 +62,5 @@ class CreateUserDto {
   email!: string;
 }
 ```
+
+Dois cuidados: um parâmetro numérico inválido vira `NaN` (use `ParseIntPipe`), e um DTO dentro de outro só é validado com `@ValidateNested()` e `@Type()`.

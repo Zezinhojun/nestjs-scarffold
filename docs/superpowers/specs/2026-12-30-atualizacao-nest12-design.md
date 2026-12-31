@@ -32,6 +32,10 @@ Fora: funcionalidades novas, `.env`, armadilhas da validação, `@nestjs/mau` e 
 
 Se o passo 4 ou 5 não passar isolado (Jest com pacotes ESM), juntar 5 e 6 num commit.
 
+## Swagger (decidido em 2026-12-30)
+
+É o padrão de documentação da API no scaffold. Disponível em `/docs`, desligado quando `NODE_ENV=production`. O `CLAUDE.md` registra isso.
+
 ## Restrições
 
 - O comportamento de log, erros e validação não muda; os testes atuais são a prova. Só a sintaxe deles muda.

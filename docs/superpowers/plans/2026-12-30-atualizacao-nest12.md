@@ -106,11 +106,22 @@
 - [ ] Portão; `npm audit --omit=dev` → 0; anotar o que sobrar em desenvolvimento.
 - [ ] `git commit -am "build: atualiza ferramentas e remove as não usadas"`
 
-### Task 9: CI e documentação
+### Task 9: Swagger
+
+**Files:** Create `src/core/swagger.ts`; Modify `src/main.ts`; Test: `test/swagger.e2e-spec.ts`
+
+**Interfaces:** Produces `setupSwagger(app: INestApplication): void`, chamada no `main.ts`; o e2e chama a mesma função.
+
+- [ ] Teste que falha: fora de produção, `GET /docs` → 200 e `GET /docs-json` → 200 com `openapi`; com `NODE_ENV=production`, os dois → 404.
+- [ ] Implementar com `SwaggerModule.setup('docs', ...)`; título e versão vêm do `package.json` ou de um valor genérico, sem nada de negócio.
+- [ ] Portão; abrir `http://localhost:3000/docs` com `npm run start:dev`.
+- [ ] `git add src test && git commit -m "feat: adiciona documentação da api com swagger"`
+
+### Task 10: CI e documentação
 
 **Files:** `.github/workflows/ci.yml`, `CLAUDE.md`, `README.md`
 
 - [ ] CI: `npm ci`, `npm run check`, `npm run test:e2e`, `npm run build` (sem `lint` com `--fix`).
-- [ ] `CLAUDE.md`: comandos, arquitetura (`CoreModule`, ESM, `.js` nos imports) e verificações atuais. README: requisitos e comandos.
+- [ ] `CLAUDE.md`: Swagger é o padrão de documentação da API (`/docs`, desligado em produção); o `eslint` fica instalado só pelo plugin de ordenação. Comandos, arquitetura (`CoreModule`, ESM, `.js` nos imports) e verificações atuais. README: requisitos e comandos.
 - [ ] Portão.
 - [ ] `git commit -am "ci: roda as verificações completas e atualiza a documentação"`
