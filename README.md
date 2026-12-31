@@ -87,11 +87,3 @@ npm run test:e2e                                               # duas instância
 `src/modules/chat/`: `domain/` (portas), `application/` (`ChatService`, as regras e o protocolo, sem saber de WebSocket, ORM ou Redis), `infrastructure/` (PostgreSQL, Redis, API de login) e `ws/` (o gateway).
 
 O que vem do scaffold (log, erros, Swagger em `/docs`) continua em `src/core/`.
-
-## Exemplo do scaffold
-
-`src/modules/example/` ainda está aqui. Ele não tem autenticação e não é carregado com `NODE_ENV=production`. Para apagar:
-
-1. Apague `src/modules/example/`, `src/migrations/1798679000000-create-items.ts`, `test/items.e2e-spec.ts` e `test/example-module.e2e-spec.ts`.
-2. Em `src/app.module.ts`, tire o `ConditionalModule` e o `ExampleModule`.
-3. Em `src/migrations/index.ts`, tire `CreateItems1798679000000`.
