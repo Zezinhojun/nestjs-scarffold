@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 
+import { PageDto } from '../../../core/database/page.dto.js';
 import { ItemsService } from '../application/items.service.js';
-import { ItemDto, ItemResponseDto, PageDto } from './item.dto.js';
+import { ItemDto, ItemResponseDto } from './item.dto.js';
 
 @Controller('items')
 export class ItemsController {
