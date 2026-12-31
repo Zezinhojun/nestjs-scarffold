@@ -13,6 +13,8 @@ Scaffold base para todos os projetos NestJS do autor. Deve se manter atualizado 
 - Toda funcionalidade base precisa de teste.
 - O README acompanha as mudanças.
 - Swagger é o padrão de documentação da API.
+- SQLite é o banco padrão. Outra tecnologia só entra quando o projeto pedir: leia o guia em `docs/tecnologias/` antes, instale só o que foi pedido e escreva os testes.
+- Persistência sempre atrás de uma porta. `domain/` e `application/` não importam ORM.
 
 ## Comandos
 
@@ -45,12 +47,16 @@ O `CoreModule` (`src/core/`), importado pelo `AppModule`, concentra o que vale p
 
 Como fica num módulo, o e2e testa a mesma configuração da aplicação. O que é feito no `main.ts` não passa pelo e2e: por isso o Swagger está em `setupSwagger()` (`src/core/swagger.ts`), chamado pelo `main.ts` e pelo teste. Ele serve `/docs` e `/docs-json`, exceto com `NODE_ENV=production` (padrão do `start:prod`; a sintaxe do script exige shell POSIX).
 
-O `AppController` é só um exemplo.
+O `DatabaseModule` (`src/core/database/`) conecta o TypeORM. `Repository<T>` é a porta genérica e `TypeOrmRepository` a base do adapter. Migrations ficam em `src/migrations/` e entram na lista do `index.ts`.
+
+`src/modules/example/` é o modelo de módulo (`domain`, `application`, `infrastructure`, `http`); o adapter é escolhido no `useClass` do módulo. `AppController` e `example` são exemplos.
 
 ## Cuidados
 
 - DTOs ficam em arquivos `*.dto.ts`. O plugin do Swagger (`nest-cli.json`) só documenta os campos deles, e só no `nest build`/`nest start`; o Vitest não roda o plugin.
-- `.env.example` lista variáveis que ninguém lê: nada carrega `.env`, e só `PORT` e `NODE_ENV` são usadas.
+- O `.env` é carregado pelo `ConfigModule` e validado em `src/core/config/env.ts`: variável nova entra lá e no `.env.example`.
+- O e2e usa SQLite em memória (`vitest.config.e2e.ts`).
+- O Vitest não roda o plugin do Swagger: confira campos de DTO no `/docs-json` da aplicação compilada.
 - Com `transform: true`, `@Param('id') id: number` recebe `NaN` para texto inválido. Use `ParseIntPipe`.
 - DTO dentro de DTO só é validado com `@ValidateNested()` e `@Type()`.
 - O Vitest não confere tipos; quem confere é o `npm run typecheck`.

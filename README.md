@@ -1,6 +1,6 @@
 # nestjs-scarffold
 
-Base para novos projetos NestJS 12 (ESM): log por requisição, erros padronizados, validação de entrada e Swagger.
+Base para novos projetos NestJS 12 (ESM): log por requisição, erros padronizados, validação de entrada, Swagger e banco de dados com ports e adapters.
 
 ## Requisitos
 
@@ -16,11 +16,11 @@ npm run test:e2e
 npm run build && npm run start:prod
 ```
 
-A porta vem de `PORT` (padrão 3000). O arquivo `.env` ainda não é carregado.
+Funciona sem `.env`. Para mudar algo, copie `.env.example` para `.env`. A porta vem de `PORT` (padrão 3000).
 
 ## O que já vem pronto
 
-Tudo fica em `src/core/`. O projeto usa ESM: imports relativos terminam em `.js`.
+O que vale para todo o projeto fica em `src/core/`. O projeto usa ESM: imports relativos terminam em `.js`.
 
 ### Documentação da API
 
@@ -64,3 +64,37 @@ class CreateUserDto {
 ```
 
 Dois cuidados: um parâmetro numérico inválido vira `NaN` (use `ParseIntPipe`), e um DTO dentro de outro só é validado com `@ValidateNested()` e `@Type()`.
+
+### Banco de dados
+
+SQLite por padrão, em `data/app.sqlite`, criado ao subir. Outras tecnologias: [`docs/tecnologias/`](docs/tecnologias/README.md).
+
+| Variável | Valor |
+|---|---|
+| `DB_TYPE` | `sqlite` (padrão) ou `postgres` |
+| `DB_SQLITE_PATH` | padrão `data/app.sqlite` |
+
+`synchronize` fica sempre desligado: toda mudança de tabela é uma migration em `src/migrations/`, registrada em `src/migrations/index.ts`. No SQLite as pendentes rodam ao subir.
+
+## Ports e adapters
+
+`src/modules/example/` é o modelo de módulo ([diagrama](docs/diagramas/ports-adapters.html), abra no navegador):
+
+| Pasta | Contém | Pode importar ORM? |
+|---|---|---|
+| `domain/` | entidade e porta (classe abstrata) | não |
+| `application/` | regra de negócio, depende só da porta | não |
+| `infrastructure/typeorm/` | modelo, mapeamento e adapter | sim |
+| `http/` | controller e DTOs | não |
+
+**Criar um módulo:** copie a pasta `example`, renomeie, crie a migration e importe o módulo no `AppModule`.
+
+**Trocar de adapter:** escreva outra classe que cumpra a porta e mude uma linha do módulo:
+
+```ts
+{ provide: ItemRepository, useClass: TypeOrmItemRepository }
+```
+
+Outro ORM precisa de uma base própria (como `src/core/database/typeorm.repository.ts`), dos modelos e da troca do `DatabaseModule` e das migrations. O serviço e o controller não mudam. Rode o contrato de `test/support/repository-contract.ts` contra o adapter novo.
+
+Depois que o projeto tiver os seus módulos, apague `example`, o teste `test/items.e2e-spec.ts` e a migration de `items` e o passo da CI que chama `/items`.
