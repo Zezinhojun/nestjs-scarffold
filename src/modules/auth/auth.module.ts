@@ -1,0 +1,52 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { TypeOrmModule } from '@nestjs/typeorm';
+
+import { accessTtlSeconds, AuthService } from './application/auth.service.js';
+import { AttemptCounter } from './domain/attempt.counter.js';
+import { SessionStore } from './domain/session.store.js';
+import { UserRepository } from './domain/user.repository.js';
+import { AuthController } from './http/auth.controller.js';
+import { AuthConfig, validateAuthConfig } from './infrastructure/auth.config.js';
+import { RedisConnection } from './infrastructure/redis/redis.connection.js';
+import { RedisAttemptCounter } from './infrastructure/redis/redis-attempt.counter.js';
+import { RedisSessionStore } from './infrastructure/redis/redis-session.store.js';
+import { TypeOrmUserRepository } from './infrastructure/typeorm/typeorm-user.repository.js';
+import { UserModel } from './infrastructure/typeorm/user.model.js';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([UserModel])],
+  controllers: [AuthController],
+  providers: [
+    {
+      provide: AuthConfig,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        validateAuthConfig({
+          JWT_SECRET: config.get<string>('JWT_SECRET'),
+          REDIS_URL: config.get<string>('REDIS_URL'),
+        }),
+    },
+    {
+      provide: RedisConnection,
+      inject: [AuthConfig],
+      useFactory: (config: AuthConfig) => RedisConnection.open(config.REDIS_URL),
+    },
+    {
+      provide: JwtService,
+      inject: [AuthConfig],
+      useFactory: (config: AuthConfig) =>
+        new JwtService({
+          secret: config.JWT_SECRET,
+          signOptions: { algorithm: 'HS256', expiresIn: accessTtlSeconds },
+          verifyOptions: { algorithms: ['HS256'] },
+        }),
+    },
+    { provide: UserRepository, useClass: TypeOrmUserRepository },
+    { provide: SessionStore, useClass: RedisSessionStore },
+    { provide: AttemptCounter, useClass: RedisAttemptCounter },
+    AuthService,
+  ],
+})
+export class AuthModule {}
