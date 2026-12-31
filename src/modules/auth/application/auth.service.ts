@@ -1,11 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 
 import { AttemptCounter } from '../domain/attempt.counter.js';
 import { ChallengeStore } from '../domain/challenge.store.js';
@@ -64,11 +59,11 @@ export class AuthService {
 
     const user = await this.users.findByEmail(email);
     const valid = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
-    if (!user || !valid) throw invalidCredentials();
+    // Sem confirmar, igual a senha errada, inclusive na contagem: senão, cadastrar e entrar
+    // revelaria se o e-mail já tinha conta.
+    if (!user || !valid || !user.emailConfirmed) throw invalidCredentials();
 
     await this.attempts.reset(key);
-    // Só depois de conferir a senha: sem ela não se sabe o estado da conta.
-    if (!user.emailConfirmed) throw new ForbiddenException('Confirme o e-mail antes de entrar');
 
     if (deviceToken) {
       const deviceHash = sha256(deviceToken);

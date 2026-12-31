@@ -43,7 +43,7 @@ Os testes apagam os dados dos serviços de teste.
 | `POST /auth/resend-confirmation` | `email` | 202 sempre |
 | `POST /auth/forgot-password` | `email` | 202 sempre |
 | `POST /auth/reset-password` | `token`, `password` | 204; encerra as sessões e confirma o e-mail |
-| `POST /auth/login` | `email`, `password`, `deviceToken?` | dispositivo conhecido: `accessToken`, `refreshToken`, `expiresIn`; novo: 202 `challengeId` e código por e-mail; 403 sem e-mail confirmado |
+| `POST /auth/login` | `email`, `password`, `deviceToken?` | dispositivo conhecido: `accessToken`, `refreshToken`, `expiresIn`; novo: 202 `challengeId` e código por e-mail; 401 genérico também sem e-mail confirmado |
 | `POST /auth/verify-device` | `challengeId`, `code` | tokens e um `deviceToken`; 400 |
 | `GET /auth/sessions` | `Authorization: Bearer` | `id`, `createdAt`, `lastUsedAt`, `userAgent`, `ip`, `current` |
 | `DELETE /auth/sessions/:id` | `Authorization: Bearer` | 204; só as próprias, e esquece o dispositivo |

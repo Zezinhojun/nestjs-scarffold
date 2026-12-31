@@ -50,7 +50,7 @@ Senha, token ou hash em resposta ou em log de produção; descobrir pela respost
 | `POST /auth/forgot-password` | `email` | 202 sempre |
 | `POST /auth/reset-password` | `token`, `password` | 204 e encerra todas as sessões; 400 |
 
-Na etapa 2 o login exige e-mail confirmado: com senha certa e e-mail não confirmado, 403. O cadastro de um e-mail que já existe envia um aviso ao dono e não muda a senha.
+Na etapa 2 o login exige e-mail confirmado: sem confirmar, responde 401 igual a senha errada e conta para o limite, para não revelar quais e-mails têm conta. O cadastro de um e-mail que já existe envia um aviso ao dono e não muda a senha.
 
 **Confirmar exige a senha** escolhida no cadastro: quem cadastrar o e-mail de outra pessoa não consegue fazê-la ativar a conta. O dono usa "esqueci a senha", e o `reset-password` define a senha dele **e confirma o e-mail**.
 

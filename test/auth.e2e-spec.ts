@@ -113,17 +113,26 @@ describe('Cadastro e login (e2e)', () => {
     http().post('/auth/resend-confirmation').send({ email });
   const sent = () => mailerOf(app).sent;
 
-  it('só entra depois de confirmar; senha errada continua 401', async () => {
+  it('antes de confirmar, responde igual a senha errada', async () => {
     await register().expect(202);
     expect(sent()).toEqual([{ to: user.email, kind: 'confirm', token: expect.any(String) }]);
-    await login().expect(403);
-    await login(wrong).expect(401);
+    const unconfirmed = await login().expect(401);
+    const badPassword = await login(wrong).expect(401);
+    expect({ ...unconfirmed.body, requestId: '' }).toEqual({ ...badPassword.body, requestId: '' });
 
     const token = mailerOf(app).token(user.email, 'confirm');
     await confirm(token).expect(204);
 
     await login().expect(202);
     await confirm(token).expect(400);
+  });
+
+  // Se a senha certa zerasse a contagem, o 429 mostraria quais contas já existiam.
+  it('sem confirmar, a senha certa também conta para o limite', async () => {
+    await register().expect(202);
+    for (let i = 0; i < 5; i++) await login().expect(401);
+
+    await login().expect(429);
   });
 
   it('cadastro repetido avisa o dono e não muda a senha', async () => {
