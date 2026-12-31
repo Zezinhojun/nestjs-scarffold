@@ -58,7 +58,7 @@ Na etapa 2 o login exige e-mail confirmado: sem confirmar, responde 401 igual a 
 
 | Rota | Entrada | Resposta |
 |---|---|---|
-| `POST /auth/login` | `email`, `password`, `deviceToken?` | dispositivo conhecido: 200 como antes; novo: 202 `challengeId` e código por e-mail |
+| `POST /auth/login` | `email`, `password`, `deviceToken?` | dispositivo conhecido: 200 como antes; novo: 401 com `challengeId` e código por e-mail |
 | `POST /auth/verify-device` | `challengeId`, `code` | 200 com os tokens e um `deviceToken`; 400 |
 | `GET /auth/sessions` | Bearer | 200: `id`, `createdAt`, `lastUsedAt`, `userAgent`, `ip`, `current` |
 | `DELETE /auth/sessions/:id` | Bearer | 204 (só as próprias; outra, 404) e esquece o dispositivo dela |

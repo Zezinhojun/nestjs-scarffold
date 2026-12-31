@@ -37,7 +37,7 @@ export async function signUp(
     .send({ token, password: user.password })
     .expect(204);
 
-  const login = await request(app.getHttpServer()).post('/auth/login').send(user).expect(202);
+  const login = await request(app.getHttpServer()).post('/auth/login').send(user).expect(401);
   const verified = await request(app.getHttpServer())
     .post('/auth/verify-device')
     .send({

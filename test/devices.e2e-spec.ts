@@ -30,7 +30,7 @@ describe('Dispositivos e sessões (e2e)', () => {
     await http().post('/auth/confirm-email').send({ token, password: user.password }).expect(204);
   };
   const challenge = async () =>
-    ((await login().expect(202)).body as { challengeId: string }).challengeId;
+    ((await login().expect(401)).body as { challengeId: string }).challengeId;
   const code = () => mailerOf(app).code(user.email);
   const wrongCode = () => (code() === '000000' ? '111111' : '000000');
   const newDevice = async () =>
@@ -52,14 +52,23 @@ describe('Dispositivos e sessões (e2e)', () => {
     await login({ ...user, password: 'senha errada aqui', deviceToken: tokens.deviceToken }).expect(
       401,
     );
-    await login({ ...user, deviceToken: 'inventado' }).expect(202);
+    await login({ ...user, deviceToken: 'inventado' }).expect(401);
+  });
+
+  it('só o 401 de dispositivo novo traz o challengeId', async () => {
+    await confirmed();
+
+    const unknown = await login().expect(401);
+    expect(unknown.body).toMatchObject({ status: 401, challengeId: expect.any(String) });
+    const wrong = await login({ ...user, password: 'senha errada aqui' }).expect(401);
+    expect(wrong.body).not.toHaveProperty('challengeId');
   });
 
   it('o deviceToken de outro usuário não vale', async () => {
     const stolen = await signUp(app, other);
     await confirmed();
 
-    await login({ ...user, deviceToken: stolen }).expect(202);
+    await login({ ...user, deviceToken: stolen }).expect(401);
   });
 
   it('o mesmo código em paralelo cria uma sessão só', async () => {
@@ -82,7 +91,7 @@ describe('Dispositivos e sessões (e2e)', () => {
 
   it('limita os pedidos de código', async () => {
     await confirmed();
-    for (let i = 0; i < 5; i++) await login().expect(202);
+    for (let i = 0; i < 5; i++) await login().expect(401);
 
     await login().expect(429);
   });
@@ -129,7 +138,7 @@ describe('Dispositivos e sessões (e2e)', () => {
     await http().delete(`/auth/sessions/${id}`).set(bearer(second)).expect(204);
 
     await http().get('/me').set(bearer(first)).expect(401);
-    await login({ ...user, deviceToken: first.deviceToken }).expect(202);
+    await login({ ...user, deviceToken: first.deviceToken }).expect(401);
     await login({ ...user, deviceToken: second.deviceToken }).expect(200);
   });
 
@@ -155,7 +164,7 @@ describe('Dispositivos e sessões (e2e)', () => {
 
     await http().get('/me').set(bearer(first)).expect(401);
     await http().get('/me').set(bearer(second)).expect(401);
-    await login({ ...user, deviceToken: first.deviceToken }).expect(202);
+    await login({ ...user, deviceToken: first.deviceToken }).expect(401);
   });
 
   it.each(['/auth/sessions', '/auth/sessions/x'])('%s exige o Bearer', async (url) => {

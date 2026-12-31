@@ -1,6 +1,15 @@
-import { Body, Controller, Headers, HttpCode, Ip, Post, Req, Res, UseGuards } from '@nestjs/common';
-import { ApiAcceptedResponse, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
-import type { Response } from 'express';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Ip,
+  Post,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
 
 import { AuthService } from '../application/auth.service.js';
 import { EmailService } from '../application/email.service.js';
@@ -61,15 +70,22 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @ApiOkResponse({ type: TokensResponseDto })
-  @ApiAcceptedResponse({ type: ChallengeResponseDto, description: 'Dispositivo novo' })
+  @ApiUnauthorizedResponse({
+    type: ChallengeResponseDto,
+    description: 'Credenciais inválidas; em dispositivo novo vem com `challengeId`',
+  })
   async login(
     @Body() { email, password, deviceToken }: LoginDto,
     @Ip() ip: string,
-    @Res({ passthrough: true }) response: Response,
     @Headers('user-agent') userAgent = '',
-  ): Promise<TokensResponseDto | ChallengeResponseDto> {
+  ): Promise<TokensResponseDto> {
     const result = await this.auth.login(email, password, ip, userAgent, deviceToken);
-    if ('challengeId' in result) response.status(202);
+    if ('challengeId' in result) {
+      throw new UnauthorizedException({
+        message: 'Confirme o dispositivo com o código enviado por e-mail',
+        challengeId: result.challengeId,
+      });
+    }
     return result;
   }
 

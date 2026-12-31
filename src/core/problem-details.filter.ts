@@ -29,7 +29,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
 
     const path = req.originalUrl.split('?')[0];
-    const { detail, errors } = detailOf(exception, status);
+    const { detail, errors, challengeId } = detailOf(exception, status);
 
     res
       .status(status)
@@ -41,6 +41,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         // O 404 do Nest cita a URL inteira; a query pode levar um token.
         detail: detail?.replace(req.originalUrl, () => path),
         errors,
+        challengeId,
         instance: path,
         requestId,
       });
@@ -65,7 +66,10 @@ function statusOf(exception: unknown): number {
     : 500;
 }
 
-function detailOf(exception: unknown, status: number): { detail?: string; errors?: string[] } {
+function detailOf(
+  exception: unknown,
+  status: number,
+): { detail?: string; errors?: string[]; challengeId?: string } {
   if (status >= 500) return { detail: 'Erro interno' };
   if (!(exception instanceof HttpException)) return { detail: STATUS_CODES[status] };
 
@@ -73,8 +77,12 @@ function detailOf(exception: unknown, status: number): { detail?: string; errors
   if (exception.cause instanceof SyntaxError) return { detail: 'JSON inválido' };
 
   const body = exception.getResponse();
-  const message = typeof body === 'string' ? body : (body as { message?: unknown }).message;
+  // `challengeId`: membro extra do Problem Details, para o cliente continuar o login.
+  const { message, challengeId } =
+    typeof body === 'string'
+      ? { message: body, challengeId: undefined }
+      : (body as { message?: unknown; challengeId?: string });
 
   if (Array.isArray(message)) return { detail: 'Dados inválidos', errors: message as string[] };
-  return { detail: typeof message === 'string' ? message : exception.message };
+  return { detail: typeof message === 'string' ? message : exception.message, challengeId };
 }

@@ -123,7 +123,7 @@ describe('Cadastro e login (e2e)', () => {
     const token = mailerOf(app).token(user.email, 'confirm');
     await confirm(token).expect(204);
 
-    await login().expect(202);
+    await login().expect(401);
     await confirm(token).expect(400);
   });
 
@@ -209,7 +209,7 @@ describe('Cadastro e login (e2e)', () => {
     await http().post('/auth/refresh').send({ refreshToken }).expect(401);
     await login().expect(401);
     // O reset esquece os dispositivos.
-    await login(wrong).expect(202);
+    await login(wrong).expect(401);
   });
 
   it('redefinir também confirma o e-mail', async () => {
@@ -217,7 +217,7 @@ describe('Cadastro e login (e2e)', () => {
 
     await reset(await resetToken()).expect(204);
 
-    await login(wrong).expect(202);
+    await login(wrong).expect(401);
   });
 
   it('não envia nada para e-mail sem conta', async () => {
