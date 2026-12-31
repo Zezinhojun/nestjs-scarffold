@@ -27,7 +27,7 @@ Preencha `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_DB` no `.env`, faça o
 
 ```bash
 DB_TYPE=postgres POSTGRES_HOST=postgres docker compose --profile postgres up -d postgres
-DB_TYPE=postgres POSTGRES_HOST=postgres docker compose run --rm app node node_modules/typeorm/cli.js -d dist/core/database/data-source.js migration:run
+DB_TYPE=postgres POSTGRES_HOST=postgres docker compose run --build --rm app node node_modules/typeorm/cli.js -d dist/core/database/data-source.js migration:run
 DB_TYPE=postgres POSTGRES_HOST=postgres docker compose --profile postgres up --build
 ```
 
