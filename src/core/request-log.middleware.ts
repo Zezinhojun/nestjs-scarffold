@@ -1,7 +1,7 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
 
-import { trackRequest } from './request-log';
+import { trackRequest } from './request-log.js';
 
 @Injectable()
 export class RequestLogMiddleware implements NestMiddleware {

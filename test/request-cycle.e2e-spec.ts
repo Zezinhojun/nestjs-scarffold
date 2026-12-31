@@ -1,18 +1,19 @@
 import { INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
+import { App } from 'supertest/types.js';
+import type { MockInstance } from 'vitest';
 
-import { AppModule } from './../src/app.module';
-import { ProbeModule } from './support/probe.module';
+import { AppModule } from './../src/app.module.js';
+import { ProbeModule } from './support/probe.module.js';
 
 describe('Ciclo de requisição (e2e)', () => {
   let app: INestApplication<App>;
-  let log: jest.SpyInstance;
+  let log: MockInstance;
 
   beforeEach(async () => {
-    log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule, ProbeModule],
     }).compile();
@@ -22,7 +23,7 @@ describe('Ciclo de requisição (e2e)', () => {
 
   afterEach(async () => {
     await app.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it.each([[{ email: 'x' }], [{ email: 'a@b.com', admin: true }]])(

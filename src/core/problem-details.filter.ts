@@ -2,7 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@n
 import { Request, Response } from 'express';
 import { STATUS_CODES } from 'http';
 
-import { trackRequest } from './request-log';
+import { trackRequest } from './request-log.js';
 
 /** Responde todo erro como Problem Details (RFC 9457). */
 @Catch()

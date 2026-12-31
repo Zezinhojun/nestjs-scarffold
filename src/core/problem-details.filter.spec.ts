@@ -1,18 +1,18 @@
 import { ArgumentsHost, BadRequestException, Logger } from '@nestjs/common';
 
-import { ProblemDetailsFilter } from './problem-details.filter';
+import { ProblemDetailsFilter } from './problem-details.filter.js';
 
 describe('ProblemDetailsFilter', () => {
   const req = { method: 'POST', originalUrl: '/users', headers: {} };
   const makeRes = (headersSent = false) => {
     return {
       headersSent,
-      setHeader: jest.fn(),
-      once: jest.fn(),
-      end: jest.fn(),
-      status: jest.fn().mockReturnThis(),
-      type: jest.fn().mockReturnThis(),
-      json: jest.fn(),
+      setHeader: vi.fn(),
+      once: vi.fn(),
+      end: vi.fn(),
+      status: vi.fn().mockReturnThis(),
+      type: vi.fn().mockReturnThis(),
+      json: vi.fn(),
     };
   };
   const hostFor = (res: ReturnType<typeof makeRes>) =>
@@ -38,7 +38,7 @@ describe('ProblemDetailsFilter', () => {
   });
 
   it('trata como 500 o erro de terceiros que só traz um status', () => {
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const res = makeRes();
 
     new ProblemDetailsFilter().catch(
@@ -50,7 +50,7 @@ describe('ProblemDetailsFilter', () => {
   });
 
   it('registra o erro inesperado com o requestId', () => {
-    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const res = makeRes();
 
     new ProblemDetailsFilter().catch(new Error('falhou'), hostFor(res));
@@ -63,7 +63,7 @@ describe('ProblemDetailsFilter', () => {
   });
 
   it('só encerra a resposta se os headers já foram enviados', () => {
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const res = makeRes(true);
 
     new ProblemDetailsFilter().catch(new Error('x'), hostFor(res));

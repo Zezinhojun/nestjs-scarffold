@@ -1,8 +1,8 @@
 import { MiddlewareConsumer, Module, NestModule, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 
-import { ProblemDetailsFilter } from './problem-details.filter';
-import { RequestLogMiddleware } from './request-log.middleware';
+import { ProblemDetailsFilter } from './problem-details.filter.js';
+import { RequestLogMiddleware } from './request-log.middleware.js';
 
 @Module({
   providers: [

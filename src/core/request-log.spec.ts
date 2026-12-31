@@ -1,8 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { EventEmitter } from 'events';
 import { Request, Response } from 'express';
+import type { MockInstance } from 'vitest';
 
-import { trackRequest } from './request-log';
+import { trackRequest } from './request-log.js';
 
 const makeReq = (id?: string) =>
   ({
@@ -12,15 +13,15 @@ const makeReq = (id?: string) =>
   }) as unknown as Request;
 
 const makeRes = () => {
-  const res = Object.assign(new EventEmitter(), { statusCode: 201, setHeader: jest.fn() });
+  const res = Object.assign(new EventEmitter(), { statusCode: 201, setHeader: vi.fn() });
   return res as unknown as typeof res & Omit<Response, keyof typeof res>;
 };
 
 describe('trackRequest', () => {
-  let log: jest.SpyInstance;
+  let log: MockInstance;
 
   beforeEach(() => {
-    log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => log.mockRestore());
