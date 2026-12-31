@@ -49,6 +49,7 @@ O `AppController` é só um exemplo.
 
 ## Cuidados
 
+- DTOs ficam em arquivos `*.dto.ts`. O plugin do Swagger (`nest-cli.json`) só documenta os campos deles, e só no `nest build`/`nest start`; o Vitest não roda o plugin.
 - `.env.example` lista variáveis que ninguém lê: nada carrega `.env`, e só `PORT` e `NODE_ENV` são usadas.
 - Com `transform: true`, `@Param('id') id: number` recebe `NaN` para texto inválido. Use `ParseIntPipe`.
 - DTO dentro de DTO só é validado com `@ValidateNested()` e `@Type()`.

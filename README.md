@@ -54,7 +54,7 @@ Erros 5xx respondem `"detail": "Erro interno"`; o motivo fica só no log.
 
 ### Validação
 
-Declare um DTO com decorators do `class-validator`. Campos não declarados são recusados com 400.
+Declare um DTO com decorators do `class-validator`, num arquivo `*.dto.ts`: só assim os campos aparecem no Swagger. Campos não declarados são recusados com 400.
 
 ```ts
 class CreateUserDto {
