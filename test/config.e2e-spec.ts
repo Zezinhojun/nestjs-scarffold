@@ -8,8 +8,8 @@ describe('Configuração (e2e)', () => {
 
     // Import dinâmico: a validação roda ao carregar o módulo.
     await expect(async () => {
-      const { AppModule } = await import('./../src/app.module.js');
-      await Test.createTestingModule({ imports: [AppModule] }).compile();
+      const { CoreModule } = await import('./../src/core/core.module.js');
+      await Test.createTestingModule({ imports: [CoreModule] }).compile();
     }).rejects.toThrow(/DB_TYPE/);
   });
 });
