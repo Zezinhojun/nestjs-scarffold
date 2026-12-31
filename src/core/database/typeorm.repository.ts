@@ -27,7 +27,6 @@ export class TypeOrmRepository<
 
   async findAll({ limit, offset }: Page): Promise<T[]> {
     // No TypeORM, `take: 0` devolve a tabela inteira.
-    if (limit <= 0) return [];
 
     const order = { id: 'ASC' } as FindOptionsOrder<M>;
     const models = await this.orm.find({ order, take: limit, skip: offset });
