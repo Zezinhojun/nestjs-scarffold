@@ -58,6 +58,23 @@ describe('databaseOptions', () => {
     });
   });
 
+  it.each([
+    ['true', { rejectUnauthorized: true }],
+    ['false', undefined],
+  ])('com POSTGRES_SSL=%s, configura o ssl do postgres', (value, ssl) => {
+    const env = validateEnv({
+      DB_TYPE: 'postgres',
+      POSTGRES_HOST: 'h',
+      POSTGRES_PORT: '5432',
+      POSTGRES_USER: 'u',
+      POSTGRES_PASSWORD: 'p',
+      POSTGRES_DB: 'd',
+      POSTGRES_SSL: value,
+    });
+
+    expect(databaseOptions(env)).toHaveProperty('ssl', ssl);
+  });
+
   it('cria a pasta, mantém os dados e não repete a migration ao reiniciar', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'db-'));
     const env = validateEnv({ DB_SQLITE_PATH: join(dir, 'nova', 'app.sqlite') });

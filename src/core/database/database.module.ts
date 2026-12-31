@@ -20,6 +20,7 @@ import { databaseOptions } from './database.options.js';
           POSTGRES_USER: read('POSTGRES_USER'),
           POSTGRES_PASSWORD: read('POSTGRES_PASSWORD'),
           POSTGRES_DB: read('POSTGRES_DB'),
+          POSTGRES_SSL: read('POSTGRES_SSL'),
         });
         return { ...options, autoLoadEntities: true };
       },

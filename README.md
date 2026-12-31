@@ -78,7 +78,7 @@ SQLite por padrão, em `data/app.sqlite`, criado ao subir. Outras tecnologias: [
 
 ## Ports e adapters
 
-`src/modules/example/` é o modelo de módulo:
+`src/modules/example/` é o modelo de módulo. Ele não tem autenticação, por isso **não é carregado com `NODE_ENV=production`** (o padrão da imagem Docker e do `start:prod`):
 
 ```
 HTTP → ItemsController → ItemsService → ItemRepository (porta)

@@ -15,6 +15,7 @@ export function databaseOptions(env: Env): DataSourceOptions {
       username: env.POSTGRES_USER,
       password: env.POSTGRES_PASSWORD,
       database: env.POSTGRES_DB,
+      ssl: env.POSTGRES_SSL === 'true' ? { rejectUnauthorized: true } : undefined,
       // Várias instâncias subindo juntas não devem disputar a migration.
       migrationsRun: false,
     };

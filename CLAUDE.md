@@ -49,7 +49,7 @@ Como fica num módulo, o e2e testa a mesma configuração da aplicação. O que 
 
 O `DatabaseModule` (`src/core/database/`) conecta o TypeORM. `Repository<T>` é a porta genérica e `TypeOrmRepository` a base do adapter. Migrations ficam em `src/migrations/` e entram na lista do `index.ts`.
 
-`src/modules/example/` é o modelo de módulo (`domain`, `application`, `infrastructure`, `http`); o adapter é escolhido no `useClass` do módulo. `AppController` e `example` são exemplos.
+`src/modules/example/` é o modelo de módulo (`domain`, `application`, `infrastructure`, `http`); o adapter é escolhido no `useClass` do módulo. `AppController` e `example` são exemplos; o `example` não tem autenticação e não é carregado em produção.
 
 ## Cuidados
 

@@ -48,6 +48,9 @@ export class Env {
   @IsString()
   @IsNotEmpty()
   POSTGRES_DB?: string;
+
+  @IsIn(['true', 'false'])
+  POSTGRES_SSL: 'true' | 'false' = 'false';
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {

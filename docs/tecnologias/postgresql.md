@@ -14,9 +14,12 @@ A configuração já existe no código. **Ela nunca foi executada contra um serv
    POSTGRES_USER=...
    POSTGRES_PASSWORD=...
    POSTGRES_DB=...
+   POSTGRES_SSL=false
    ```
 
-   As cinco `POSTGRES_*` são obrigatórias; sem elas a aplicação não sobe.
+   As cinco primeiras `POSTGRES_*` são obrigatórias; sem elas a aplicação não sobe.
+
+   **Banco em outra máquina: use `POSTGRES_SSL=true`**, senão senha e dados podem trafegar sem cifra. O certificado do servidor é verificado.
 
 3. `npm run migration:run`. No PostgreSQL as migrations não rodam sozinhas, para várias instâncias não disputarem a mesma.
 4. `npm run start:dev`
