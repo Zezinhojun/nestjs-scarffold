@@ -34,6 +34,12 @@ describe('validateEnv', () => {
     );
   });
 
+  it('cita cada campo inválido uma vez', () => {
+    expect(() => validateEnv({ DB_TYPE: 'postgres' })).toThrow(
+      /^Configuração inválida em: POSTGRES_HOST, POSTGRES_PORT, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB$/,
+    );
+  });
+
   it('converte a porta do postgres para número', () => {
     expect(validateEnv(postgres).POSTGRES_PORT).toBe(5432);
   });
