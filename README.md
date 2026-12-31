@@ -98,3 +98,11 @@ SQLite por padrão, em `data/app.sqlite`, criado ao subir. Outras tecnologias: [
 Outro ORM precisa de uma base própria (como `src/core/database/typeorm.repository.ts`), dos modelos e da troca do `DatabaseModule` e das migrations. O serviço e o controller não mudam. Rode o contrato de `test/support/repository-contract.ts` contra o adapter novo.
 
 Depois que o projeto tiver os seus módulos, apague `example`, o teste `test/items.e2e-spec.ts` e a migration de `items` e o passo da CI que chama `/items`.
+
+### Docker
+
+```bash
+docker compose up --build
+```
+
+Sobe a aplicação com SQLite num volume.
