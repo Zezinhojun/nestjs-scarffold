@@ -1,18 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsString, Max, MaxLength, Min } from 'class-validator';
-
-export class ItemDto {
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
-  name!: string;
-}
-
-export class ItemResponseDto {
-  id!: string;
-  name!: string;
-}
+import { IsInt, Max, Min } from 'class-validator';
 
 export class PageDto {
   @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
