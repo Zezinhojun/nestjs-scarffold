@@ -25,15 +25,25 @@ export async function startCleanApp(): Promise<INestApplication<App>> {
 /** O mailer da aplicação de teste: guarda o que seria enviado. */
 export const mailerOf = (app: INestApplication) => app.get<InMemoryMailer>(Mailer);
 
-/** Cadastra e confirma o e-mail. */
+/** Cadastra, confirma o e-mail e libera um dispositivo: devolve o `deviceToken`. */
 export async function signUp(
   app: INestApplication<App>,
   user: { email: string; password: string },
-): Promise<void> {
+): Promise<string> {
   await request(app.getHttpServer()).post('/auth/register').send(user).expect(202);
   const token = mailerOf(app).token(user.email, 'confirm');
   await request(app.getHttpServer())
     .post('/auth/confirm-email')
     .send({ token, password: user.password })
     .expect(204);
+
+  const login = await request(app.getHttpServer()).post('/auth/login').send(user).expect(202);
+  const verified = await request(app.getHttpServer())
+    .post('/auth/verify-device')
+    .send({
+      challengeId: (login.body as { challengeId: string }).challengeId,
+      code: mailerOf(app).code(user.email),
+    })
+    .expect(200);
+  return (verified.body as { deviceToken: string }).deviceToken;
 }

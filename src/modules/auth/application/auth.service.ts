@@ -1,32 +1,30 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 
-import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 
 import { AttemptCounter } from '../domain/attempt.counter.js';
-import { SessionStore } from '../domain/session.store.js';
+import { ChallengeStore } from '../domain/challenge.store.js';
+import { DeviceStore } from '../domain/device.store.js';
+import { Mailer } from '../domain/mailer.js';
+import { User } from '../domain/user.js';
 import { UserRepository } from '../domain/user.repository.js';
 import { EmailService } from './email.service.js';
 import { limit } from './limit.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { newSecret, sha256 } from './secrets.js';
+import { Origin, SessionService, Tokens } from './session.service.js';
 
-export interface Tokens {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
-}
-
-export interface Identity {
-  userId: string;
-  sessionId: string;
-}
-
-export const accessTtlSeconds = 900;
-const invalidSession = () => new UnauthorizedException('Sessão inválida');
-const idleSeconds = 30 * 24 * 60 * 60;
-const maxSeconds = 90 * 24 * 60 * 60;
-const newRefreshToken = (sessionId: string) => `${sessionId}.${newSecret()}`;
+const codeTtlSeconds = 10 * 60;
+const deviceTtlSeconds = 90 * 24 * 60 * 60;
+const invalidCredentials = () => new UnauthorizedException('Credenciais inválidas');
+const invalidCode = () => new BadRequestException('Código inválido ou expirado');
+// Com o id do desafio, o mesmo código não repete o hash.
+const codeHash = (challengeId: string, code: string) => sha256(`${challengeId}:${code}`);
 
 @Injectable()
 export class AuthService {
@@ -35,10 +33,12 @@ export class AuthService {
 
   constructor(
     private readonly users: UserRepository,
-    private readonly sessions: SessionStore,
+    private readonly sessions: SessionService,
     private readonly attempts: AttemptCounter,
-    private readonly jwt: JwtService,
     private readonly emails: EmailService,
+    private readonly devices: DeviceStore,
+    private readonly challenges: ChallengeStore,
+    private readonly mailer: Mailer,
   ) {}
 
   /** A resposta é a mesma quando o e-mail já existe. */
@@ -50,90 +50,84 @@ export class AuthService {
     else await this.emails.warnAlreadyRegistered(email);
   }
 
-  async login(email: string, password: string, ip: string): Promise<Tokens> {
+  /** Em dispositivo desconhecido não abre sessão: envia um código. */
+  async login(
+    email: string,
+    password: string,
+    ip: string,
+    userAgent: string,
+    deviceToken?: string,
+  ): Promise<Tokens | { challengeId: string }> {
     // Conta antes de conferir: tentativas simultâneas não escapam do limite.
     const key = `login:${email}:${ip}`;
     await limit(this.attempts, key);
 
     const user = await this.users.findByEmail(email);
     const valid = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
-    if (!user || !valid) throw new UnauthorizedException('Credenciais inválidas');
+    if (!user || !valid) throw invalidCredentials();
 
     await this.attempts.reset(key);
     // Só depois de conferir a senha: sem ela não se sabe o estado da conta.
     if (!user.emailConfirmed) throw new ForbiddenException('Confirme o e-mail antes de entrar');
-    const tokens = await this.startSession(user.id);
-    // Um reset pode ter trocado a senha enquanto ela era conferida: a sessão não vale.
-    if ((await this.users.findById(user.id))?.passwordHash !== user.passwordHash) {
-      await this.sessions.deleteByUser(user.id);
-      throw new UnauthorizedException('Credenciais inválidas');
+
+    if (deviceToken) {
+      const deviceHash = sha256(deviceToken);
+      if (await this.devices.touch(user.id, deviceHash, deviceTtlSeconds)) {
+        return this.open(user, { userAgent, ip, deviceHash });
+      }
     }
-    return tokens;
+    return this.challenge(user, ip);
   }
 
-  /** Troca o refresh token. Reusar um antigo encerra a sessão. */
-  async refresh(refreshToken: string): Promise<Tokens> {
-    const [sessionId = ''] = refreshToken.split('.');
-    const session = await this.sessions.find(sessionId);
-    if (!session) throw invalidSession();
+  async verifyDevice(
+    challengeId: string,
+    code: string,
+    ip: string,
+    userAgent: string,
+  ): Promise<Tokens & { deviceToken: string }> {
+    const challenge = await this.challenges.answer(challengeId, codeHash(challengeId, code));
+    if (!challenge) throw invalidCode();
+    const user = await this.users.findById(challenge.userId);
+    // A senha mudou depois do login que pediu o código.
+    if (user?.passwordHash !== challenge.passwordHash) throw invalidCode();
 
-    // O menor entre o prazo sem uso e o que falta para os 90 dias.
-    const age = Math.floor((Date.now() - session.createdAt) / 1000);
-    const ttl = Math.min(idleSeconds, maxSeconds - age);
-    if (ttl <= 0) {
-      await this.sessions.delete(sessionId);
-      throw invalidSession();
-    }
-
-    const next = newRefreshToken(sessionId);
-    if (!(await this.sessions.rotate(sessionId, sha256(refreshToken), sha256(next), ttl))) {
-      throw invalidSession();
-    }
-    return this.tokens(session.userId, sessionId, next);
-  }
-
-  logout(sessionId: string): Promise<void> {
-    return this.sessions.delete(sessionId);
-  }
-
-  /** Confere o access token e se a sessão dele ainda existe. */
-  async authenticate(accessToken: string): Promise<Identity> {
-    const { sub, sid } = await this.jwt
-      .verifyAsync<{ sub: string; sid: string }>(accessToken)
-      .catch(() => {
-        throw invalidSession();
-      });
-    const session = await this.sessions.find(sid);
-    if (!session || session.userId !== sub) throw invalidSession();
-
-    return { userId: sub, sessionId: sid };
+    const deviceToken = newSecret();
+    const deviceHash = sha256(deviceToken);
+    await this.devices.remember(user.id, deviceHash, deviceTtlSeconds);
+    const tokens = await this.open(user, { userAgent, ip, deviceHash });
+    return { ...tokens, deviceToken };
   }
 
   async profile(userId: string): Promise<{ id: string; email: string }> {
     const user = await this.users.findById(userId);
-    if (!user) throw invalidSession();
+    if (!user) throw new UnauthorizedException('Sessão inválida');
 
     return { id: user.id, email: user.email };
   }
 
-  private async startSession(userId: string): Promise<Tokens> {
-    const now = Date.now();
-    const session = {
-      id: randomUUID(),
-      userId,
-      createdAt: now,
-      lastUsedAt: now,
-      userAgent: '',
-      ip: '',
-      deviceHash: '',
-    };
-    const refreshToken = newRefreshToken(session.id);
-    await this.sessions.create(session, sha256(refreshToken), idleSeconds);
-    return this.tokens(userId, session.id, refreshToken);
+  private async challenge(user: User, ip: string): Promise<{ challengeId: string }> {
+    await limit(this.attempts, `code:${ip}`);
+    await limit(this.attempts, `code-user:${user.id}`);
+
+    const challengeId = randomUUID();
+    const code = String(randomInt(1_000_000)).padStart(6, '0');
+    await this.challenges.create(
+      challengeId,
+      { userId: user.id, passwordHash: user.passwordHash },
+      codeHash(challengeId, code),
+      codeTtlSeconds,
+    );
+    await this.mailer.send({ to: user.email, kind: 'device-code', code });
+    return { challengeId };
   }
 
-  private async tokens(userId: string, sessionId: string, refreshToken: string): Promise<Tokens> {
-    const accessToken = await this.jwt.signAsync({ sub: userId, sid: sessionId });
-    return { accessToken, refreshToken, expiresIn: accessTtlSeconds };
+  private async open(user: User, origin: Origin): Promise<Tokens> {
+    const tokens = await this.sessions.start(user.id, origin);
+    // Um reset pode ter trocado a senha enquanto ela era conferida: a sessão não vale.
+    if ((await this.users.findById(user.id))?.passwordHash !== user.passwordHash) {
+      await this.sessions.revokeAll(user.id);
+      throw invalidCredentials();
+    }
+    return tokens;
   }
 }

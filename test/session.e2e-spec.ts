@@ -15,9 +15,11 @@ type Tokens = { accessToken: string; refreshToken: string };
 describe('Sessão (e2e)', () => {
   let app: INestApplication<App>;
 
+  let deviceToken: string;
+
   beforeEach(async () => {
     app = await startCleanApp();
-    await signUp(app, user);
+    deviceToken = await signUp(app, user);
   });
 
   afterEach(async () => {
@@ -26,7 +28,12 @@ describe('Sessão (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
   const login = async () =>
-    (await http().post('/auth/login').send(user).expect(200)).body as Tokens;
+    (
+      await http()
+        .post('/auth/login')
+        .send({ ...user, deviceToken })
+        .expect(200)
+    ).body as Tokens;
   const me = (token: string) => http().get('/me').set('authorization', `Bearer ${token}`);
   const refresh = (refreshToken: unknown) => http().post('/auth/refresh').send({ refreshToken });
   const claims = (token: string) =>

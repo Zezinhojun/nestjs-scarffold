@@ -10,9 +10,12 @@ const wrong = { ...user, password: 'outra senha longa' };
 
 describe('Cadastro e login (e2e)', () => {
   let app: INestApplication<App>;
+  /** O dispositivo liberado por `signUp`. */
+  let deviceToken: string | undefined;
 
   beforeEach(async () => {
     app = await startCleanApp();
+    deviceToken = undefined;
   });
 
   afterEach(async () => {
@@ -21,11 +24,14 @@ describe('Cadastro e login (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
   const register = (body: object = user) => http().post('/auth/register').send(body);
-  const login = (body: object = user) => http().post('/auth/login').send(body);
+  const login = (body: object = user) =>
+    http()
+      .post('/auth/login')
+      .send({ ...body, deviceToken });
   const times = (n: number) => Array.from({ length: n });
 
   it('cadastra, entra e responde igual para e-mail repetido', async () => {
-    await signUp(app, user);
+    deviceToken = await signUp(app, user);
     await register(wrong).expect(202, {});
 
     const res = await login().expect(200);
@@ -45,7 +51,7 @@ describe('Cadastro e login (e2e)', () => {
   });
 
   it('entra com o e-mail em outra caixa e com espaços', async () => {
-    await signUp(app, user);
+    deviceToken = await signUp(app, user);
 
     await login({ ...user, email: 'a@B.COM' }).expect(200);
   });
@@ -78,7 +84,7 @@ describe('Cadastro e login (e2e)', () => {
   });
 
   it('zera a contagem quando o login dá certo', async () => {
-    await signUp(app, user);
+    deviceToken = await signUp(app, user);
     for (let i = 0; i < 4; i++) await login(wrong).expect(401);
     await login().expect(200);
 
@@ -116,12 +122,12 @@ describe('Cadastro e login (e2e)', () => {
     const token = mailerOf(app).token(user.email, 'confirm');
     await confirm(token).expect(204);
 
-    await login().expect(200);
+    await login().expect(202);
     await confirm(token).expect(400);
   });
 
   it('cadastro repetido avisa o dono e não muda a senha', async () => {
-    await signUp(app, user);
+    deviceToken = await signUp(app, user);
     await register(wrong).expect(202);
 
     expect(sent().at(-1)).toEqual({ to: user.email, kind: 'already-registered' });
@@ -150,7 +156,7 @@ describe('Cadastro e login (e2e)', () => {
   });
 
   it('o reenvio não envia nada para e-mail inexistente ou já confirmado', async () => {
-    await signUp(app, user);
+    deviceToken = await signUp(app, user);
     const before = sent().length;
 
     await resend().expect(202, {});
@@ -182,7 +188,7 @@ describe('Cadastro e login (e2e)', () => {
   };
 
   it('redefine a senha e encerra as sessões', async () => {
-    await signUp(app, user);
+    deviceToken = await signUp(app, user);
     const { accessToken, refreshToken } = (await login().expect(200)).body as {
       accessToken: string;
       refreshToken: string;
@@ -193,7 +199,8 @@ describe('Cadastro e login (e2e)', () => {
     await http().get('/me').set('authorization', `Bearer ${accessToken}`).expect(401);
     await http().post('/auth/refresh').send({ refreshToken }).expect(401);
     await login().expect(401);
-    await login(wrong).expect(200);
+    // O reset esquece os dispositivos.
+    await login(wrong).expect(202);
   });
 
   it('redefinir também confirma o e-mail', async () => {
@@ -201,7 +208,7 @@ describe('Cadastro e login (e2e)', () => {
 
     await reset(await resetToken()).expect(204);
 
-    await login(wrong).expect(200);
+    await login(wrong).expect(202);
   });
 
   it('não envia nada para e-mail sem conta', async () => {
@@ -219,7 +226,7 @@ describe('Cadastro e login (e2e)', () => {
   });
 
   it('dois resets simultâneos com o mesmo token: um vale', async () => {
-    await signUp(app, user);
+    deviceToken = await signUp(app, user);
     const token = await resetToken();
 
     const results = await Promise.all([reset(token), reset(token)]);
@@ -228,7 +235,7 @@ describe('Cadastro e login (e2e)', () => {
   });
 
   it('senha curta não gasta o token', async () => {
-    await signUp(app, user);
+    deviceToken = await signUp(app, user);
     const token = await resetToken();
 
     await reset(token, 'curta').expect(400);

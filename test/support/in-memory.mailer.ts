@@ -8,6 +8,13 @@ export class InMemoryMailer implements Mailer {
     return Promise.resolve();
   }
 
+  /** O código de dispositivo do último e-mail para o endereço. */
+  code(to: string): string {
+    const mail = this.sent.findLast((item) => item.to === to && item.kind === 'device-code');
+    if (!mail || !('code' in mail)) throw new Error(`sem código para ${to}`);
+    return mail.code;
+  }
+
   /** O token do último e-mail desse tipo para o endereço. */
   token(to: string, kind: 'confirm' | 'reset'): string {
     const mail = this.sent.findLast((item) => item.to === to && item.kind === kind);

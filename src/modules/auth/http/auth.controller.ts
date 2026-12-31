@@ -1,9 +1,12 @@
-import { Body, Controller, HttpCode, Ip, Post, Req, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { Body, Controller, Headers, HttpCode, Ip, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { ApiAcceptedResponse, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
+import type { Response } from 'express';
 
 import { AuthService } from '../application/auth.service.js';
 import { EmailService } from '../application/email.service.js';
+import { SessionService } from '../application/session.service.js';
 import {
+  ChallengeResponseDto,
   ConfirmEmailDto,
   EmailDto,
   LoginDto,
@@ -11,6 +14,8 @@ import {
   RegisterDto,
   ResetPasswordDto,
   TokensResponseDto,
+  VerifiedResponseDto,
+  VerifyDeviceDto,
 } from './auth.dto.js';
 import type { AuthenticatedRequest } from './auth.guard.js';
 import { AuthGuard } from './auth.guard.js';
@@ -20,6 +25,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly emails: EmailService,
+    private readonly sessions: SessionService,
   ) {}
 
   @Post('register')
@@ -54,14 +60,33 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(200)
-  login(@Body() { email, password }: LoginDto, @Ip() ip: string): Promise<TokensResponseDto> {
-    return this.auth.login(email, password, ip);
+  @ApiOkResponse({ type: TokensResponseDto })
+  @ApiAcceptedResponse({ type: ChallengeResponseDto, description: 'Dispositivo novo' })
+  async login(
+    @Body() { email, password, deviceToken }: LoginDto,
+    @Ip() ip: string,
+    @Res({ passthrough: true }) response: Response,
+    @Headers('user-agent') userAgent = '',
+  ): Promise<TokensResponseDto | ChallengeResponseDto> {
+    const result = await this.auth.login(email, password, ip, userAgent, deviceToken);
+    if ('challengeId' in result) response.status(202);
+    return result;
+  }
+
+  @Post('verify-device')
+  @HttpCode(200)
+  verifyDevice(
+    @Body() { challengeId, code }: VerifyDeviceDto,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent = '',
+  ): Promise<VerifiedResponseDto> {
+    return this.auth.verifyDevice(challengeId, code, ip, userAgent);
   }
 
   @Post('refresh')
   @HttpCode(200)
   refresh(@Body() { refreshToken }: RefreshDto): Promise<TokensResponseDto> {
-    return this.auth.refresh(refreshToken);
+    return this.sessions.refresh(refreshToken);
   }
 
   @Post('logout')
@@ -69,6 +94,6 @@ export class AuthController {
   @ApiBearerAuth()
   @UseGuards(AuthGuard)
   logout(@Req() { auth }: AuthenticatedRequest): Promise<void> {
-    return this.auth.logout(auth.sessionId);
+    return this.sessions.logout(auth.sessionId);
   }
 }

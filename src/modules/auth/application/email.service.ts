@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { AttemptCounter } from '../domain/attempt.counter.js';
+import { DeviceStore } from '../domain/device.store.js';
 import { Mailer } from '../domain/mailer.js';
 import { SessionStore } from '../domain/session.store.js';
 import { TokenStore } from '../domain/token.store.js';
@@ -23,6 +24,7 @@ export class EmailService {
     private readonly tokens: TokenStore,
     private readonly mailer: Mailer,
     private readonly attempts: AttemptCounter,
+    private readonly devices: DeviceStore,
   ) {}
 
   async sendConfirmation({ id, email }: Pick<User, 'id' | 'email'>): Promise<void> {
@@ -76,5 +78,6 @@ export class EmailService {
 
     await this.users.setPassword(userId, passwordHash);
     await this.sessions.deleteByUser(userId);
+    await this.devices.forgetAll(userId);
   }
 }
