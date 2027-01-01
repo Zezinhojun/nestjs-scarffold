@@ -9,6 +9,7 @@ Precisa de Node 24.15 ou mais novo (`nvm use`), npm e um shell POSIX. Docker é 
 ```bash
 git clone git@github.com:Zezinhojun/nestjs-scarffold.git meu-projeto
 cd meu-projeto
+rm -rf examples            # os projetos de exemplo não fazem parte da base
 rm -rf .git && git init   # histórico novo; os hooks de commit precisam do git
 npm ci
 ```
@@ -18,6 +19,34 @@ Depois:
 1. Troque o nome em `package.json` (`npm pkg set name=meu-projeto && npm install --package-lock-only`) e o título deste README.
 2. Escreva os seus módulos a partir do [exemplo](#módulos-e-adapters).
 3. [Apague o exemplo](#apagar-o-exemplo).
+
+## Exemplos
+
+[`examples/`](examples/) guarda projetos completos feitos a partir deste scaffold. Cada um é independente, com `package.json`, testes e README próprios.
+
+| Projeto | O que é | Usa |
+|---|---|---|
+| [`lista-de-tarefas`](examples/lista-de-tarefas/README.md) | tarefas com prazo, status e filtro | SQLite |
+| [`catalogo-de-produtos`](examples/catalogo-de-produtos/README.md) | catálogo com busca e categorias | MongoDB |
+| [`api-de-login`](examples/api-de-login/README.md) | cadastro, confirmação de e-mail, sessões e dispositivos | PostgreSQL, Redis |
+| [`chat`](examples/chat/README.md) | chat por salas em tempo real, com várias instâncias | WebSocket, PostgreSQL, Redis |
+
+Para rodar um, copie a pasta para fora do repositório e siga o README dela:
+
+```bash
+cp -r examples/chat ~/chat && cd ~/chat
+git init && npm ci
+```
+
+Antes de usar um deles:
+
+- São retratos do momento em que foram feitos: mudanças na base não chegam a eles, e a CI deste repositório não os testa.
+- Foram feitos para praticar. `lista-de-tarefas` e `catalogo-de-produtos` não têm autenticação.
+- O `chat` precisa da `api-de-login` rodando.
+
+## Contribuir
+
+Veja o [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Rodar
 

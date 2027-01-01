@@ -16,6 +16,8 @@ Scaffold base para todos os projetos NestJS do autor. Deve se manter atualizado 
 - SQLite é o banco padrão. Outra tecnologia só entra quando o projeto pedir: leia o guia em `docs/tecnologias/` antes, instale só o que foi pedido e escreva os testes.
 - Persistência sempre atrás de uma porta. `domain/` e `application/` não importam ORM.
 
+`examples/` guarda projetos prontos, independentes do scaffold: consulte como referência; `check`, `build`, Docker e CI os ignoram.
+
 ## Comandos
 
 npm e Node 24.15 ou mais novo (`engine-strict` recusa versões antigas).
