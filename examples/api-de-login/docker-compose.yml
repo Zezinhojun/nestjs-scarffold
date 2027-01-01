@@ -1,0 +1,82 @@
+services:
+  app:
+    build: .
+    ports:
+      # Só nesta máquina: senha e token não devem passar pela rede sem TLS.
+      - '127.0.0.1:${PORT:-3000}:3000'
+    environment:
+      # Não há envio real de e-mail: os tokens saem no log e a app não sobe em produção.
+      NODE_ENV: development
+      DB_TYPE: postgres
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-api}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-api}
+      POSTGRES_DB: ${POSTGRES_DB:-api}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18
+    ports:
+      - '127.0.0.1:5432:5432'
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-api}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-api}
+      POSTGRES_DB: ${POSTGRES_DB:-api}
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      retries: 20
+    volumes:
+      - pg-data:/var/lib/postgresql
+
+  redis:
+    image: redis:8
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 20
+    volumes:
+      - redis-data:/data
+
+  # Só para os testes: sobem com --profile test e não guardam nada.
+  postgres-test:
+    image: postgres:18
+    profiles: [test]
+    ports:
+      - '127.0.0.1:5433:5432'
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: test
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U test -d test']
+      interval: 3s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql
+
+  redis-test:
+    image: redis:8
+    profiles: [test]
+    ports:
+      - '127.0.0.1:6380:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 20
+    tmpfs:
+      - /data
+
+volumes:
+  pg-data:
+  redis-data:

@@ -1,0 +1,42 @@
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Types, lint, format and unit tests
+        run: npm run check
+
+      - name: E2E tests
+        run: |
+          docker compose --profile test up -d --wait mongo-test
+          npm run test:e2e
+
+      - name: Build
+        run: npm run build
+
+      - name: Docker image
+        env:
+          APP_NODE_ENV: development
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build
+          for i in $(seq 1 60); do curl -sf localhost:3000/products && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d '{"name":"ci","price":1,"category":"ci"}' localhost:3000/products)" = 201
+          curl -sf 'localhost:3000/products?category=ci' | jq -e 'length == 1'
+          curl -sf localhost:3000/docs-json | jq -e '.components.schemas.ProductResponseDto.properties.name'
+      - name: Docker logs
+        if: failure()
+        run: docker compose logs app mongo
